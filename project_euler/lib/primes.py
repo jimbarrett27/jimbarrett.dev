@@ -33,3 +33,19 @@ class Primes:
         for i in range(2, len(self.sieve)):
             if self.sieve[i]:
                 yield i
+
+    def get_prime_factors(self, num):
+
+        prime_factors = []
+        for prime in self.prime_gen():
+
+            while num % prime == 0:
+                prime_factors.append(prime)
+                num //= prime
+
+            if num == 1:
+                break
+
+        return prime_factors
+
+            
