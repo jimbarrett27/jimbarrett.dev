@@ -24,11 +24,18 @@ type Kind = 'aoc' | 'euler';
 /** One solution's place in the overview, as a router path under /puzzles. */
 type Key = (string | number)[];
 
+/** One tab of the code view: the solution itself, or a shared module it imports. */
+interface SourceFile {
+  name: string;
+  lines: string[];
+}
+
 interface View {
   title: string | null;
   description: string | null;
   problemUrl: string;
-  lines: string[];
+  /** The solution first; any shared modules it uses after it. */
+  files: SourceFile[];
   parts: AocPart[];
   stars: number;
 }
@@ -102,7 +109,15 @@ function highlightLines(source: string): string[] {
             }
           </div>
           @if (v.description) { <p class="description">{{ v.description }}</p> }
-          <pre class="language-python" #code><code>@for (line of v.lines; track $index) {<span
+          @if (v.files.length > 1) {
+            <div class="files" role="tablist" aria-label="Source files">
+              @for (f of v.files; track f.name; let i = $index) {
+                <button type="button" role="tab" class="file" [class.active]="file() === i"
+                        [attr.aria-selected]="file() === i" (click)="showFile(i)">{{ f.name }}</button>
+              }
+            </div>
+          }
+          <pre class="language-python" #code><code>@for (line of v.files[file()]?.lines ?? []; track $index) {<span
             class="line" [class.in-part]="inPart($index + 1)" [innerHTML]="line || ' '"></span>}</code></pre>
         } @else if (failed()) {
           <p class="status">That solution couldn't be loaded.</p>
@@ -173,6 +188,15 @@ function highlightLines(source: string): string[] {
     .meta a { color: var(--color-gray); margin-right: auto; }
     .part { font-size: 0.8rem; }
     .part.active { border-color: var(--color-gold); color: var(--color-gold); }
+    .files {
+      display: flex;
+      gap: 0.25rem;
+      flex-wrap: wrap;
+      padding: 0.5rem 1.25rem 0;
+      font-size: 0.8rem;
+    }
+    .file { border-bottom-left-radius: 0; border-bottom-right-radius: 0; border-bottom: none; }
+    .file.active { border-color: var(--color-gold); color: var(--color-gold); }
     .description {
       padding: 0 1.25rem;
       color: var(--color-gray);
@@ -218,6 +242,8 @@ export class SolutionModalComponent implements OnInit, OnDestroy {
   private code = viewChild<ElementRef<HTMLElement>>('code');
 
   readonly part = signal<1 | 2 | null>(null);
+  /** Which of the view's files is showing; 0 is the solution itself. */
+  readonly file = signal(0);
   readonly failed = signal(false);
 
   private readonly kind: Kind = this.route.snapshot.data['kind'];
@@ -239,6 +265,7 @@ export class SolutionModalComponent implements OnInit, OnDestroy {
       switchMap(() => {
         this.failed.set(false);
         this.part.set(null);
+        this.file.set(0);
         const [, a, b] = this.key();
         const request =
           this.kind === 'aoc'
@@ -320,6 +347,8 @@ export class SolutionModalComponent implements OnInit, OnDestroy {
   }
 
   inPart(line: number): boolean {
+    // Part line ranges are within the solution's own file.
+    if (this.file() !== 0) return false;
     const part = this.view()?.parts.find((p) => p.part === this.part());
     return !!part?.startLine && line >= part.startLine && line <= (part.endLine ?? part.startLine);
   }
@@ -330,9 +359,15 @@ export class SolutionModalComponent implements OnInit, OnDestroy {
       return;
     }
     this.part.set(part);
+    this.file.set(0);
     const start = this.view()?.parts.find((p) => p.part === part)?.startLine;
     const line = start ? this.code()?.nativeElement.querySelectorAll('.line')[start - 1] : null;
     line?.scrollIntoView({ block: 'start', behavior: 'smooth' });
+  }
+
+  showFile(index: number): void {
+    this.file.set(index);
+    this.code()?.nativeElement.scrollTo({ top: 0, left: 0 });
   }
 
   private aocView(s: AocSolution): View {
@@ -340,7 +375,7 @@ export class SolutionModalComponent implements OnInit, OnDestroy {
       title: s.title ?? null,
       description: s.description ?? null,
       problemUrl: s.problemUrl,
-      lines: highlightLines(s.source ?? ''),
+      files: [{ name: `day_${String(s.day).padStart(2, '0')}.py`, lines: highlightLines(s.source ?? '') }],
       parts: s.parts ?? [],
       stars: s.stars ?? 0,
     };
@@ -351,7 +386,13 @@ export class SolutionModalComponent implements OnInit, OnDestroy {
       title: s.title ?? null,
       description: s.description ?? null,
       problemUrl: s.problemUrl,
-      lines: highlightLines(s.source ?? ''),
+      files: [
+        {
+          name: s.file ?? `problem_${String(s.problem).padStart(3, '0')}.py`,
+          lines: highlightLines(s.source ?? ''),
+        },
+        ...(s.modules ?? []).map((m) => ({ name: m.path, lines: highlightLines(m.source ?? '') })),
+      ],
       parts: [],
       stars: 1,
     };

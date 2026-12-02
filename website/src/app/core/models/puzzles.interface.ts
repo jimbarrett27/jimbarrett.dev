@@ -50,6 +50,18 @@ export interface AocSolution extends PuzzleSolution {
   parts: AocPart[];
 }
 
+/** A shared module a solution imports, shown as its own tab beside the solution. */
+export interface SourceModule {
+  /** Relative to the solution's package, e.g. `lib/primes.py`. */
+  path: string;
+  /** The module's full source, docstring included. */
+  source: string;
+}
+
 export interface EulerSolution extends PuzzleSolution {
   problem: number;
+  /** The solution's own filename, e.g. `problem_003.py`. */
+  file?: string;
+  /** The shared modules it imports, directly or indirectly, in the order first reached. */
+  modules?: SourceModule[];
 }
