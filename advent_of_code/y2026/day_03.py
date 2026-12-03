@@ -47,15 +47,20 @@ def part_2():
 
             if p1 == p2:
                 continue
-            
+
             vec = (p2[0]-p1[0], p2[1]- p1[1])
             rot_vec = (-1*vec[1], vec[0])
 
             p3 = (p1[0] + rot_vec[0], p1[1] + rot_vec[1])
+
+            if p3 not in points:
+                continue
+
             p4 = (p3[0] + vec[0], p3[1] + vec[1])
 
-            potential_square = tuple(sorted([p1,p2,p3,p4])) 
-            if all(p in points for p in [p1, p2, p3, p4]):
-                all_squares.add(potential_square)
+            if p4 not in points:
+                continue
+
+            all_squares.add(tuple(sorted([p1,p2,p3,p4])) )
 
     return len(all_squares)
