@@ -3,7 +3,7 @@
 import pytest
 from hypothesis import given, strategies as st
 
-from project_euler.lib.factors import get_all_proper_factors
+from project_euler.lib.factors import get_all_divisors
 
 
 @pytest.mark.parametrize(
@@ -62,12 +62,12 @@ from project_euler.lib.factors import get_all_proper_factors
     ],
 )
 def test_known_values(num, expected):
-    assert get_all_proper_factors(num) == expected
+    assert get_all_divisors(num) == expected
 
 
 @given(st.integers(min_value=2, max_value=10_000))
 def test_every_factor_divides(num):
 
-    factors = get_all_proper_factors(num)
+    factors = get_all_divisors(num)
     for factor in factors:
         assert num % factor == 0
