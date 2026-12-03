@@ -41,6 +41,8 @@ Advent of Code and Project Euler solutions are Python in the repo root (`../adve
 
 Code shared between Euler solutions lives in `../project_euler/lib/`. The script follows each solution's imports into that package (transitively, relative imports included) and adds the modules it reaches to the solution's JSON as `modules`; the modal shows them as tabs after the solution. Imports from anywhere else aren't followed, and the modules shown are the current versions, not those at the time the problem was solved.
 
+Data files a problem links to (as opposed to inputs printed in the problem text, which stay inline) live in `../project_euler/data/` under Project Euler's filenames, read with `read_data("<name>")` from `project_euler.lib.data`. The script finds those calls (string literals only), copies each file to `src/assets/puzzles/euler/data/`, and adds `dataFiles` (line count, size, first 10 lines, URL) to the JSON; the modal shows each as a tab with the preview and a link to the full file. A name that isn't in `data/` fails the build.
+
 The page is `pages/puzzles/`: the overview stays mounted and each solution opens as a modal on a child route (`/puzzles/aoc/:year/:day`, `/puzzles/euler/:problem`), so solutions are linkable. Links from the overview carry `{ fromOverview: true }` router state; the modal uses it to decide whether closing goes back in history or navigates to `/puzzles`.
 
 Unlike the blog JSON, this output is **gitignored**; it is wholly derived and rebuilt on every build. Same `ng serve` caveat: re-run the script to see changes.

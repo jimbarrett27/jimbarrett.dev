@@ -24,10 +24,25 @@ type Kind = 'aoc' | 'euler';
 /** One solution's place in the overview, as a router path under /puzzles. */
 type Key = (string | number)[];
 
-/** One tab of the code view: the solution itself, or a shared module it imports. */
+/**
+ * One tab of the code view: the solution itself, a shared module it imports, or a
+ * data file it reads (of which only the first few lines are shown).
+ */
 interface SourceFile {
   name: string;
+  /** HTML, one entry per line. */
   lines: string[];
+  /** Set for a data file: the whole file, which `lines` is only the start of. */
+  data?: { url: string; lines: number; size: string };
+}
+
+const escapeHtml = (text: string) =>
+  text.replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;');
+
+function formatBytes(bytes: number): string {
+  if (bytes < 1024) return `${bytes} B`;
+  if (bytes < 1024 * 1024) return `${(bytes / 1024).toFixed(1)} KB`;
+  return `${(bytes / (1024 * 1024)).toFixed(1)} MB`;
 }
 
 interface View {
@@ -117,8 +132,16 @@ function highlightLines(source: string): string[] {
               }
             </div>
           }
-          <pre class="language-python" #code><code>@for (line of v.files[file()]?.lines ?? []; track $index) {<span
+          <pre class="language-python" [class.data]="v.files[file()]?.data" #code><code>@for (line of v.files[file()]?.lines ?? []; track $index) {<span
             class="line" [class.in-part]="inPart($index + 1)" [innerHTML]="line || ' '"></span>}</code></pre>
+          @if (v.files[file()]?.data; as d) {
+            <p class="data-footer">
+              @if (d.lines > v.files[file()].lines.length) {
+                First {{ v.files[file()].lines.length }} of {{ d.lines }} lines ·
+              }
+              <a [href]="d.url" target="_blank" rel="noopener">Full file ({{ d.size }})</a>
+            </p>
+          }
         } @else if (failed()) {
           <p class="status">That solution couldn't be loaded.</p>
         } @else {
@@ -224,6 +247,14 @@ function highlightLines(source: string): string[] {
       color: #6b7280;
     }
     .line.in-part { background: rgba(255, 255, 255, 0.06); box-shadow: inset 3px 0 var(--color-gold); }
+    pre.data { flex: none; }
+    .data-footer {
+      margin: 0;
+      padding: 0.6rem 1.25rem;
+      font-size: 0.85rem;
+      color: var(--color-gray);
+    }
+    .data-footer a { color: var(--color-gray); }
     .status { padding: 2rem 1.25rem; color: var(--color-gray); text-align: center; }
 
     @media (max-width: 600px) {
@@ -392,6 +423,11 @@ export class SolutionModalComponent implements OnInit, OnDestroy {
           lines: highlightLines(s.source ?? ''),
         },
         ...(s.modules ?? []).map((m) => ({ name: m.path, lines: highlightLines(m.source ?? '') })),
+        ...(s.dataFiles ?? []).map((d) => ({
+          name: d.name,
+          lines: (d.preview ?? '').split('\n').map(escapeHtml),
+          data: { url: d.url, lines: d.lines ?? 0, size: formatBytes(d.bytes ?? 0) },
+        })),
       ],
       parts: [],
       stars: 1,
