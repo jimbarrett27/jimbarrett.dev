@@ -1,5 +1,7 @@
 """Highly Divisible Triangular Number"""
 
+from project_euler.lib.factors import get_all_proper_factors
+
 def triangle_gen():
 
     i = 1

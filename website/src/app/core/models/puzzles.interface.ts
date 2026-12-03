@@ -58,10 +58,25 @@ export interface SourceModule {
   source: string;
 }
 
+/** A data file a solution reads, shown as a tab with its first few lines. */
+export interface DataFile {
+  /** Project Euler's filename, e.g. `0067_triangle.txt`. */
+  name: string;
+  /** Lines and bytes in the whole file. */
+  lines: number;
+  bytes: number;
+  /** The file's first few lines. */
+  preview: string;
+  /** Where the whole file is served. */
+  url: string;
+}
+
 export interface EulerSolution extends PuzzleSolution {
   problem: number;
   /** The solution's own filename, e.g. `problem_003.py`. */
   file?: string;
   /** The shared modules it imports, directly or indirectly, in the order first reached. */
   modules?: SourceModule[];
+  /** The data files it reads, in the order first read. */
+  dataFiles?: DataFile[];
 }
