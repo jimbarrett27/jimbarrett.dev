@@ -24,6 +24,12 @@ const EULER_PUBLISH_LIMIT = 100;
 // here it uses, so the modal can show them alongside it.
 const EULER_LIB = 'project_euler.lib';
 
+// Data files some problems come with (the triangle in 67, the names in 22), read with
+// `read_data("<name>")` from project_euler.lib.data. They're too big to show in full,
+// so the JSON carries the first few lines and the file itself is copied alongside.
+const EULER_DATA_DIR = path.join(EULER_DIR, 'data');
+const DATA_PREVIEW_LINES = 10;
+
 // Advent of Code ran 25 puzzles a year until 2024, and 12 from 2025 on.
 const aocDaysInYear = (year) => (year >= 2025 ? 12 : 25);
 
@@ -183,6 +189,33 @@ function sharedModules(source, pkg, libPackage, packageDir) {
   return modules;
 }
 
+/**
+ * The data files a solution reads with `read_data("<name>")`, each copied to
+ * `euler/data/<name>` beside the JSON and described with a short preview. A name that
+ * isn't in project_euler/data fails the build rather than shipping a dead link.
+ */
+function eulerDataFiles(source, file) {
+  const names = [...new Set([...source.matchAll(/\bread_data\(\s*(["'])([^"'\n]+)\1\s*\)/g)].map((m) => m[2]))];
+  return names.map((name) => {
+    const dataPath = path.join(EULER_DATA_DIR, name);
+    if (path.dirname(dataPath) !== EULER_DATA_DIR || !fs.existsSync(dataPath)) {
+      throw new Error(`${file} reads ${name}, which isn't in project_euler/data`);
+    }
+    const contents = fs.readFileSync(dataPath, 'utf-8');
+    const lines = contents.replace(/\r?\n$/, '').split(/\r?\n/);
+    const outputPath = path.join(OUTPUT_DIR, 'euler', 'data', name);
+    fs.mkdirSync(path.dirname(outputPath), { recursive: true });
+    fs.copyFileSync(dataPath, outputPath);
+    return {
+      name,
+      lines: lines.length,
+      bytes: fs.statSync(dataPath).size,
+      preview: lines.slice(0, DATA_PREVIEW_LINES).join('\n'),
+      url: `/assets/puzzles/euler/data/${encodeURIComponent(name)}`,
+    };
+  });
+}
+
 function listFiles(dir, pattern) {
   if (!fs.existsSync(dir)) return [];
   return fs
@@ -272,6 +305,7 @@ function exportProjectEuler() {
       file,
       source: code,
       modules: sharedModules(source, 'project_euler', EULER_LIB, EULER_DIR),
+      dataFiles: eulerDataFiles(source, file),
     });
     solved.push({ problem, title });
   }
