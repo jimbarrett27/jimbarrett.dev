@@ -1,13 +1,6 @@
 """Even Fibonacci Numbers"""
 
-def fib_gen():
-    num = 1
-    prev = 1
-    while True:
-        yield num
-        new = num + prev
-        prev = num
-        num = new
+from project_euler.lib.sequences import fib_gen
 
 def solve():
 
