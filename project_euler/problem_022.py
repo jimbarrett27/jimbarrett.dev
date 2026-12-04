@@ -1,4 +1,4 @@
-"""<Problem title>"""
+"""Names Scores"""
 
 from project_euler.lib.data import get_data
 from string import ascii_lowercase

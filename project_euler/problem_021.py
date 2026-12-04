@@ -1,4 +1,4 @@
-"""<Problem title>"""
+"""Amicable Numbers"""
 from project_euler.lib.factors import get_all_proper_divisors
 
 def solve():
