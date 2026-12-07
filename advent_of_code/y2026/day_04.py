@@ -46,8 +46,6 @@ def part_2():
     sequence_length = 2
     while not done:
 
-        print(sequence_length)
-
         valid = True
         for i in range(sequence_length):
             relevant_bits = long_barcode[i::sequence_length]
