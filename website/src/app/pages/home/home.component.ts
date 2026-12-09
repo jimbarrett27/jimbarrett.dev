@@ -7,7 +7,7 @@ import { Component, ChangeDetectionStrategy } from '@angular/core';
     <div class="home">
       <h1>Welcome!</h1>
       <p>
-        I'm a senior data scientist, currently working at the Swedish bank Nordea as a senior Generative AI data scientist within the financial crime and fraud prevention department.
+        I'm a senior Generative AI data scientist, currently working at the Swedish bank Nordea within their financial crime and fraud prevention department.
         This site is intended to be a playground for me to mess around with various web related things, and host some of my silly AI hobby projects (e.g., the Bayeux tapestry bot, linked above).
         I also use it to host an occasional blog, as and when I have some interesting stuff to write about.
       </p>
