@@ -10,7 +10,9 @@ the same order as the HN favourites page.
 
 As with the TRMNL panels, a missed run costs nothing -- the next one picks the
 favourites up -- so failures are only reported once they persist, once, with a
-single follow-up on recovery.
+single follow-up on recovery. The alert names which side broke -- Hacker News
+(which rate-limits the favourites page now and then) or Readeck -- since they need
+very different responses.
 """
 
 import asyncio
@@ -34,6 +36,15 @@ ALERT_AFTER_FAILURES = 6
 FAILURES_KEY = "hn_favourites_consecutive_failures"
 
 
+class SyncError(Exception):
+    """A sync failure, tagged with the side that failed ("Hacker News" or "Readeck")."""
+
+    def __init__(self, source: str, cause: Exception):
+        super().__init__(f"{source}: {cause}")
+        self.source = source
+        self.cause = cause
+
+
 def state_file() -> Path:
     """HN item ids already sent to Readeck (see :mod:`util.paths`)."""
     return data_path("hn_favourites", "saved_ids.json")
@@ -53,9 +64,15 @@ def _store_saved(saved: set[int]) -> None:
 def sync() -> int:
     """Send unseen favourites to Readeck; return how many. Blocking; call off the event loop."""
     saved = _load_saved()
-    fresh = hn.new_favourites(HN_USERNAME, saved, MAX_PAGES)
+    try:
+        fresh = hn.new_favourites(HN_USERNAME, saved, MAX_PAGES)
+    except Exception as e:
+        raise SyncError("Hacker News", e) from e
     for favourite in reversed(fresh):
-        readeck.save_bookmark(favourite.url, favourite.title)
+        try:
+            readeck.save_bookmark(favourite.url, favourite.title)
+        except Exception as e:
+            raise SyncError("Readeck", e) from e
         saved.add(favourite.item_id)
         _store_saved(saved)
     return len(fresh)
@@ -64,18 +81,24 @@ def sync() -> int:
 async def hn_favourites_task(context: ContextTypes.DEFAULT_TYPE) -> None:
     """Scheduler hook: sync HN favourites to Readeck in a worker thread."""
     failures = context.bot_data.get(FAILURES_KEY, 0)
-    notify = context.bot_data["minecraft_bot"].send_message_to_me
+    bot = context.bot_data["minecraft_bot"]
+
+    async def notify(message: str) -> None:
+        # The send blocks (with retries), so keep it off the event loop.
+        await asyncio.to_thread(bot.send_message_to_me, message)
+
     try:
         count = await asyncio.to_thread(sync)
-    except Exception:
+    except Exception as e:
         failures += 1
         context.bot_data[FAILURES_KEY] = failures
         logger.exception("Failed to sync HN favourites to Readeck (%d in a row)", failures)
         if failures == ALERT_AFTER_FAILURES:
-            notify(f"🔖 HN favourites → Readeck has failed {failures} times in a row")
+            reason = str(e) if isinstance(e, SyncError) else f"unexpected error: {e!r}"
+            await notify(f"🔖 HN favourites → Readeck has failed {failures} times in a row\n{reason}")
         return
 
     context.bot_data[FAILURES_KEY] = 0
     logger.info("Saved %d new HN favourites to Readeck", count)
     if failures >= ALERT_AFTER_FAILURES:
-        notify("🔖 HN favourites → Readeck is syncing again")
+        await notify("🔖 HN favourites → Readeck is syncing again")
