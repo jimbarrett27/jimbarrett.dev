@@ -55,8 +55,9 @@ def test_failure_midway_keeps_what_was_saved(hn_favourites, monkeypatch):
         sent.append(url)
 
     monkeypatch.setattr(sync.readeck, "save_bookmark", flaky)
-    with pytest.raises(RuntimeError):
+    with pytest.raises(sync.SyncError) as failure:
         sync.sync()
+    assert failure.value.source == "Readeck"
     assert sync._load_saved() == {1}
 
     monkeypatch.setattr(sync.readeck, "save_bookmark", lambda url, title: sent.append(url))
@@ -98,3 +99,21 @@ def test_sustained_outage_alerts_once_then_recovers(context, monkeypatch):
     assert len(messages) == 2
     assert "failed" in messages[0]
     assert "syncing again" in messages[1]
+
+
+def test_hn_failure_is_attributed_to_hn(monkeypatch, saved):
+    def rate_limited(user, seen, max_pages):
+        raise RuntimeError("429 Too Many Requests")
+
+    monkeypatch.setattr(sync.hn, "new_favourites", rate_limited)
+    with pytest.raises(sync.SyncError) as failure:
+        sync.sync()
+    assert failure.value.source == "Hacker News"
+    assert "429" in str(failure.value)
+
+
+def test_alert_names_the_failing_side(context, monkeypatch):
+    error = sync.SyncError("Hacker News", RuntimeError("429 Too Many Requests"))
+    messages = _run(context, monkeypatch, [error] * sync.ALERT_AFTER_FAILURES)
+    assert len(messages) == 1
+    assert "Hacker News: 429 Too Many Requests" in messages[0]
