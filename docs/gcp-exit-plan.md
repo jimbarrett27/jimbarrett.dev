@@ -13,12 +13,16 @@ server work that only Jim can do. **[Claude]** marks code changes on this branch
 | GCS `personal-website-318015-tapestry` (public, CORS) | Bunny public zone | `tapestry/storage.py`, site's tapestry page |
 | GCS `personal-website-318015-trmnl` (public) | Bunny public zone | `memes/storage.py` |
 | GCS `jimmy-diary-eu` (private backups) | Bunny private zone (no pull zone) | `diary/storage.py` |
-| GCS `personal-website-318015-gb-agent` (public, retired) | Download and delete, or keep | nothing |
+| GCS `homelab-restic-e9f5da` (restic repo, ~38 GB, Standard, us-central1) | Open: see phase 4b | `homebackup-tier1` on jim-server (not in this repo) |
+| GCS `*.appspot.com`, `staging.*.appspot.com`, `*-cloudbuild-logs` | Deleted with App Engine / Cloud Build | nothing after phases 2–3 |
 
 **What stays on Google:** the GCP project `personal-website-318015` itself, which holds
 the `home-server-drive` OAuth client for the Drive API. If the project is deleted, the
 Drive refresh token stops working and the reMarkable pipeline breaks. The end state is
 that project with billing unlinked and only the Drive API enabled.
+
+The gb-agent bucket no longer exists (checked 2026-12-12). Everything it held was a
+pruned copy of `/mnt/storage/data/gb_agent`, which is still on disk.
 
 **Order:** secrets first (everything else reads credentials through them), then CI, the
 site, the buckets, and finally teardown. Each phase can be shipped and left running on
@@ -36,7 +40,7 @@ its own. Nothing on GCP is deleted until phase 5.
         moving DNS in phase 3 means switching Caddy's DNS plugin and API token at the same time
   - [ ] App Engine custom domain mappings and managed certificates
   - [ ] Cloud Build triggers and the GitHub connection
-  - [ ] Storage buckets (expect the four above)
+  - [ ] Storage buckets (the seven above as of 2026-12-12)
   - [ ] Any Cloud Scheduler jobs, Functions, Cloud Run services or Pub/Sub topics
   - [ ] Service accounts, and which key jim-server authenticates with
         (`GOOGLE_APPLICATION_CREDENTIALS` or gcloud ADC)
@@ -52,9 +56,9 @@ Setup:
 - [ ] **[Jim]** `age-keygen -o ~/.config/sops/age/keys.txt` on the laptop. Save the whole
       file in the password manager. Copy it to the same path on jim-server, mode 600,
       owned by `jim` (the bots run as `jim`, so sops finds it there with no config)
-- [ ] **[Jim]** Decide where the encrypted file lives. Committing it is the plan. If the
-      GitHub mirror is public, the ciphertext becomes public too. That's safe with age,
-      but if you'd rather not, keep the file under `JIMBARRETT_DATA_DIR` instead
+- Decided: `secrets.enc.yaml` is committed. Recovery then needs only a clone and the key.
+  Every old value stays decryptable in git history, so if the age key ever leaks,
+  rotate the secrets themselves, not just the key
 
 Code:
 - [ ] **[Claude]** `.sops.yaml` at the repo root: a creation rule for `secrets.enc.yaml`
@@ -100,9 +104,10 @@ From now on, add a secret with `sops secrets.enc.yaml` (edit, save, commit), the
   - Register it **at repo level** with a label like `docker:docker://node:24`
   - Only Jim pushes here. Don't enable runs for fork PRs: they would run outside code
     on the home server
-- [ ] **[Claude]** `.forgejo/workflows/pr.yml`: `npm ci`, `npm run lint`, `npm run build` in
-      `website/` (replaces `pull_requests.yml`). Optionally add `uv run pytest` for the
-      Python side, which has no CI today
+- [ ] **[Claude]** `.forgejo/workflows/pr.yml`, two jobs:
+  - `website`: `npm ci`, `npm run lint`, `npm run build` (replaces `pull_requests.yml`)
+  - `python`: `uv sync`, `uv run pytest`. The Python side has no CI today. Tests that
+    need sops/age or network skip themselves
 - [ ] **[Jim]** Open a test PR and see the checks run in Forgejo
 
 The deploy workflow comes in phase 3, because it deploys to Bunny rather than App Engine.
@@ -110,8 +115,8 @@ The deploy workflow comes in phase 3, because it deploys to Bunny rather than Ap
 ## Phase 3: website → Bunny
 
 Bunny setup:
-- [ ] **[Jim]** Storage zone `jimbarrett-site`: Standard (HDD), primary region Stockholm or
-      Frankfurt, no replication to start
+- [ ] **[Jim]** Storage zone `jimbarrett-site`: Standard (HDD), region nearest jim-server
+      (the price is the same everywhere), no replication to start
 - [ ] **[Jim]** In the zone's Settings → Error handling, set **404 File path** `/index.html`
       and tick **Rewrite 404 to 200**. That's the SPA fallback `app.yaml` does today.
       Paths with a file extension still 404 properly
@@ -138,14 +143,12 @@ Code:
       the tapestry page (still on GCS at this point), a missing `.js` returns 404
 
 DNS cutover:
-- [ ] **[Jim]** Choose how to serve the apex `jimbarrett.dev`. Bunny pull zones can't be
-      reached by A record, and a CNAME can't sit at the apex. Options:
-  - (a) Move DNS to **Bunny DNS**: free (beyond the $1 account minimum), flattens the
-    apex CNAME, and issues wildcard certificates. Recreate every record first, including
-    `triage.home`. If Caddy uses a DNS challenge, switch it to the Bunny DNS plugin
-    (phase 0 note)
-  - (b) Keep the current DNS host if it supports ALIAS/ANAME or CNAME flattening at the apex
-  - (c) Serve `www.jimbarrett.dev` with a CNAME, and redirect the apex to it at the DNS host
+- [ ] **[Jim]** Move DNS to **Bunny DNS** (decided). It's free beyond the $1 account
+      minimum, flattens the apex CNAME a pull zone needs, and issues wildcard
+      certificates. Recreate every record in Bunny DNS first, including
+      `triage.home`. If Caddy uses a DNS challenge, switch it to the Bunny DNS plugin
+      with a Bunny API key at the same time (phase 0 note). Then change the
+      nameservers at the registrar to `coco.bunny.net` / `kiki.bunny.net`
 - [ ] **[Jim]** Lower the DNS TTLs a day ahead
 - [ ] **[Jim]** Add `jimbarrett.dev` (and `www`) as pull zone hostnames, switch DNS, then
       **Enable → Free Let's Encrypt certificate** on each hostname once the record resolves.
@@ -160,7 +163,7 @@ DNS cutover:
 
 Bunny setup:
 - [ ] **[Jim]** Storage zone `jimbarrett-public` with pull zone hostname
-      **`files.jimbarrett.dev`** (or similar). A hostname we own means public URLs never
+      **`files.jimbarrett.dev`**. A hostname we own means public URLs never
       change again, even if storage moves later. Layout: `tapestry/…`, `memes/…`
 - [ ] **[Jim]** Edge rules on that pull zone:
   - **Set Response Header** `Access-Control-Allow-Origin: https://jimbarrett.dev` on
@@ -198,6 +201,32 @@ Cutover (the bots and the site deploy separately, so the order matters):
       merge and the restart
 - [ ] **[Jim]** Check the next day: the tapestry page shows the new panel, the TRMNL meme
       renders, and a diary entry shows up in the diary zone
+- [ ] **[Jim]** `homebackup-tier1` mirrors the GCS-only buckets into restic
+      (`GCS_MIRROR_BUCKETS` in `/etc/homebackup/config.env`, via rclone). Point that at
+      the Bunny zones, or drop the tapestry/trmnl ones if they aren't worth backing up
+
+## Phase 4b: restic backups off GCS
+
+`homebackup-tier1` (`/usr/local/sbin/homebackup-tier1`, nightly) backs jim-server up
+with restic to `gs://homelab-restic-e9f5da`: about 38 GB, Standard class, us-central1.
+That's the server's offsite backup, so it's the step to get most right. It lives outside
+this repo, so it's all **[Jim]** (or Claude with sudo, on request).
+
+- [ ] **[Jim]** Choose a destination. restic needs a backend it speaks (S3, SFTP, its own
+      REST server, or rclone):
+  - Bunny Storage: about $0.38/month for 38 GB. Only reachable from restic through the
+    S3 API, which is in public preview and only on new zones
+  - Backblaze B2 (S3, GA): about $6/TB/month
+  - Hetzner Storage Box (SFTP/restic REST): about €4/month flat for 1 TB
+  - It's also worth having the offsite backup somewhere other than where the site lives
+- [ ] **[Jim]** Make sure the restic repo password (`/etc/homebackup/restic.env`) is in the
+      password manager. Without it the backup can't be restored
+- [ ] **[Jim]** `restic init` the new repo, then copy the history across with
+      `restic copy --from-repo …`, or just start fresh and keep the GCS repo until its
+      retention window has passed
+- [ ] **[Jim]** Switch `restic.env` and `rclone.conf`, run the unit by hand, and run
+      `restic check` plus a test restore of one file
+- [ ] **[Jim]** Keep the GCS repo read-only for the retention period, then delete it
 
 ## Phase 5: GCP teardown
 
@@ -210,8 +239,7 @@ After phases 1–4 have run cleanly for about two weeks:
 - [ ] **[Claude]** Check that nothing imports `google.cloud` any more
 - [ ] **[Jim]** Delete the Cloud Build triggers and the GitHub connection. Stop mirroring
       to GitHub if nothing else needs it
-- [ ] **[Jim]** Delete the tapestry, trmnl and diary buckets. Decide about the gb-agent
-      bucket (`gsutil -m cp -r` it to `/mnt/storage/data/gb_agent` first if you want it)
+- [ ] **[Jim]** Delete the tapestry, trmnl, diary, restic, appspot and cloudbuild-logs buckets
 - [ ] **[Jim]** Delete the secrets in Secret Manager
 - [ ] **[Jim]** Remove the GCP service-account key / ADC from jim-server, and delete the key in IAM
 - [ ] **[Jim]** Disable every API except the **Google Drive API**, then unlink the billing
@@ -222,10 +250,9 @@ After phases 1–4 have run cleanly for about two weeks:
 
 ## Decisions still open
 
-- Commit `secrets.enc.yaml` to the repo, or keep it under the data dir (phase 1)
-- Storage region: Stockholm vs Frankfurt (phases 3–4)
-- DNS: Bunny DNS, current host with ALIAS, or www + apex redirect (phase 3). Depends on
-  how Caddy gets its certificate
-- Public files hostname: `files.jimbarrett.dev`? (phase 4)
-- gb-agent bucket: archive and delete, or keep (phase 5)
-- Python tests in the new CI (phase 2)
+- Restic destination (phase 4b)
+- Whether `/mnt/storage/data/gb_agent` (5.1 GB) is in the restic backup (check
+  `TIER1_PATHS` and `excludes.txt`; both are root-only)
+
+Settled 2026-12-12: secrets file committed; Bunny DNS; `files.jimbarrett.dev`; Python
+tests in CI; storage region by proximity (no price difference).
