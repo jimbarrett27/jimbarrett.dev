@@ -33,9 +33,9 @@ GREY_BUDGET = 0.05
 
 def render_html(template_path: Path, merge_variables: dict) -> str:
     """Interpolate a panel template exactly as TRMNL would."""
-    from liquid import Template  # dev-only dependency, imported lazily
+    from liquid import render  # dev-only dependency, imported lazily
 
-    return Template(template_path.read_text()).render(**merge_variables)
+    return render(template_path.read_text(), merge_variables)
 
 
 def _screenshot(html_path: Path, png_path: Path, width: int, height: int) -> bool:
