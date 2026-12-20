@@ -19,6 +19,7 @@ Personal monorepo: a Python automation/bot codebase at the root, plus the
 | `content_screening/` | Paper discovery/screening pipeline feeding `triage/` |
 | `advent_of_code/`, `project_euler/` | Puzzle solutions; exported to JSON at site build time by `website/build-scripts/process-puzzles.js`. AoC inputs live under `data_path("aoc_inputs")`, gitignored |
 | `llm/`, `agents/`, `gcp_util/`, `util/` | Shared helpers |
+| `games/` | Not Python: a Cargo workspace of Rust/macroquad games. `games/kolsyre/` is the roguelike; see its README. Rust is installed via rustup in `~/.cargo/bin` (not on the default PATH) |
 
 ## Runtime data
 
