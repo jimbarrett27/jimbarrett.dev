@@ -1,0 +1,18 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <title>Kolsyre</title>
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <style>
+    html, body, canvas { margin: 0; padding: 0; width: 100%; height: 100%; overflow: hidden;
+      position: absolute; background: black; z-index: 0; }
+  </style>
+</head>
+<body>
+  <canvas id="glcanvas" tabindex="1"></canvas>
+  <!-- miniquad's loader; build-web.sh copies it from the miniquad crate in use -->
+  <script src="gl.js"></script>
+  <script>load("kolsyre.wasm");</script>
+</body>
+</html>
