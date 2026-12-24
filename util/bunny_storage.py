@@ -64,6 +64,20 @@ class BunnyStorage:
         response = self._request("GET", path)
         return None if response.status_code == 404 else response.content
 
+    def list_files(self, folder: str = "") -> dict[str, str]:
+        """Every file under ``folder`` ("" or "a/b/"), as path → uppercase SHA-256."""
+        response = self._request("GET", folder, headers={"Accept": "application/json"})
+        if response.status_code == 404:
+            return {}
+        files = {}
+        for entry in response.json():
+            path = folder + entry["ObjectName"]
+            if entry["IsDirectory"]:
+                files.update(self.list_files(path + "/"))
+            else:
+                files[path] = entry["Checksum"]
+        return files
+
     def put(self, path: str, data: bytes) -> None:
         """Write the file, replacing any existing one. Bunny rejects a corrupted upload."""
         checksum = hashlib.sha256(data).hexdigest().upper()

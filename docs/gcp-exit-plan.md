@@ -218,11 +218,12 @@ Cutover (the merge deploys the site at once, the bots only with `deploy/deploy.s
 - [x] Run the copy script again to catch anything written to GCS in between
 - [ ] Check the next day: the tapestry page shows the new panel, and the TRMNL meme renders
       (once its webhook URL has been replaced)
-- [ ] `homebackup-tier1` still mirrors the old GCS buckets into the backup
-      (`GCS_MIRROR_BUCKETS` in `/etc/homebackup/config.env`), so **new tapestry panels are
-      not backed up**. Mirror `jimbarrett-public` instead. rclone can't read it over S3,
-      because the zone was made without S3 support. The GCS mirror must be gone before
-      phase 5 deletes the buckets, or the nightly job will report failures
+- [x] **[Claude]** Back up the public zone: `util/bunny_mirror.py` copies new files to
+      `~/data/bunny_mirror` at 03:00, run by the bots, and the nightly restic job picks
+      them up from there
+- [ ] **[Jim]** Once a night has shown that working, set `GCS_MIRROR_BUCKETS=()` in
+      `/etc/homebackup/config.env`. This must happen before phase 5 deletes the buckets,
+      or the nightly job will report failures
 - [ ] Before phase 5 deletes `jimmy-diary-eu`, check it holds nothing that isn't in
       `~/data/diary`
 
