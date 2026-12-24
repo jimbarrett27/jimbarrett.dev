@@ -165,11 +165,11 @@ Code:
 Until the workflow exists, every site change has to be deployed by hand after cutover;
 Cloud Build keeps deploying to App Engine only.
 
-Site cutover:
-- [ ] **[Jim]** Add `jimbarrett.dev` and `www.jimbarrett.dev` as pull zone hostnames
-- [ ] **[Jim]** Issue their certificates **before** switching, with Bunny's seamless migration
+Site cutover (**done 2026-12-24**, so App Engine can be disabled from 2026-12-31):
+- [x] **[Jim]** Add `jimbarrett.dev` and `www.jimbarrett.dev` as pull zone hostnames
+- [x] **[Jim]** Issue their certificates **before** switching, with Bunny's seamless migration
       (a TXT record proves ownership). `.dev` is HTTPS-only, so a gap would be an outage
-- [ ] **[Jim]** In Cloudflare, replace the apex and `www` records with CNAMEs to the
+- [x] **[Jim]** In Cloudflare, replace the apex and `www` records with CNAMEs to the
       `*.b-cdn.net` hostname, **DNS only** (grey cloud). Cloudflare flattens the apex one.
       Keep the old values: putting them back is the rollback
 
