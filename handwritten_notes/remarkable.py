@@ -26,7 +26,7 @@ from email.utils import getaddresses, parseaddr, parsedate_to_datetime
 
 from telegram.ext import ContextTypes
 
-from gcp_util.secrets import get_photo_email_address, get_photo_email_password, get_telegram_user_id
+from util.secrets import get_photo_email_address, get_photo_email_password, get_telegram_user_id
 from handwritten_notes.handwritten_bot import PageImage, transcribe_and_file
 from util.logging_util import setup_logger
 from util.timezone import STOCKHOLM, stockholm_now

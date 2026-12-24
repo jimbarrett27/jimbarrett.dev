@@ -3,7 +3,7 @@ import base64
 from langchain_openai import ChatOpenAI
 from langchain_core.messages import HumanMessage
 from langchain_core.prompts import PromptTemplate
-from gcp_util.secrets import get_openrouter_api_key
+from util.secrets import get_openrouter_api_key
 from util.logging_util import setup_logger, log_llm_interaction
 import time
 

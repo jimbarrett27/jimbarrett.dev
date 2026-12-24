@@ -10,7 +10,7 @@ from langchain_core.callbacks import CallbackManagerForLLMRun
 from langchain_core.messages import BaseMessage
 from langchain_core.outputs import ChatResult
 
-from gcp_util.secrets import get_openrouter_api_key
+from util.secrets import get_openrouter_api_key
 
 load_dotenv()
 

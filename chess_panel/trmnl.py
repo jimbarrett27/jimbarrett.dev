@@ -17,11 +17,9 @@ import argparse
 import logging
 from datetime import datetime, timezone
 
-from google.api_core.exceptions import NotFound
-
 from chess_panel.board import PanelState, build
 from chess_panel.client import fetch_games_between
-from gcp_util.secrets import get_trmnl_chess_webhook_url
+from util.secrets import SecretNotFound, get_trmnl_chess_webhook_url
 from util import trmnl
 
 logger = logging.getLogger(__name__)
@@ -44,7 +42,7 @@ def push(states: list[PanelState]) -> bool:
     for state in states:
         try:
             webhook = get_trmnl_chess_webhook_url(state.viewer)
-        except NotFound:
+        except SecretNotFound:
             logger.warning("no webhook secret for %s yet; skipping their panel", state.viewer)
             continue
         ok = trmnl.push(webhook, state.as_merge_variables()) and ok

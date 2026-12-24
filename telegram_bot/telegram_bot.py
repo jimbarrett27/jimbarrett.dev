@@ -1,7 +1,7 @@
 import time
 
 import requests
-from gcp_util.secrets import get_telegram_user_id
+from util.secrets import get_telegram_user_id
 from util.logging_util import setup_logger, log_telegram_message_sent
 
 logger = setup_logger(__name__)

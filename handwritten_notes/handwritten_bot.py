@@ -16,7 +16,7 @@ from datetime import datetime
 from telegram import Message, Update
 from telegram.ext import ContextTypes, MessageHandler, filters
 
-from gcp_util.secrets import get_telegram_user_id
+from util.secrets import get_telegram_user_id
 from handwritten_notes import figures, transcribe, vault
 from notes_routing import telegram as routing
 from util.logging_util import setup_logger

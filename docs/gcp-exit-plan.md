@@ -7,7 +7,7 @@ server work that only Jim can do. **[Claude]** marks code changes on this branch
 
 | Today (GCP) | Target | Used by |
 |---|---|---|
-| Secret Manager, ~20 secrets | **sops + age**: `secrets.enc.yaml` committed, age key in the password manager | `gcp_util/secrets.py`, `gcp_util/drive.py` |
+| Secret Manager, ~20 secrets | **age**: `secrets.yaml.age` committed, age key in the password manager | `gcp_util/secrets.py`, `gcp_util/drive.py` |
 | Cloud Build (on the GitHub mirror) | **Forgejo Actions**, runner on jim-server | `website/infrastructure/*.yml` |
 | App Engine | **Bunny** storage zone + pull zone | `website/` |
 | GCS `personal-website-318015-tapestry` (public, CORS) | Bunny public zone | `tapestry/storage.py`, site's tapestry page |
@@ -48,51 +48,59 @@ its own. Nothing on GCP is deleted until phase 5.
       before it ends. Billing is a $1/month minimum, which the site and buckets
       won't exceed.
 
-## Phase 1: secrets → sops + age
+## Phase 1: secrets → age
+
+Plain `age`, not sops (decided 2026-12-20): `age` is in Fedora's repos, so dnf keeps it
+updated; sops isn't packaged. What we give up is sops' per-value encryption, so a diff
+shows the whole file changed rather than which secret. That's fine for one editor and
+~20 secrets.
 
 Setup:
-- [ ] **[Jim]** Install `age` and `sops` on the laptop and on jim-server (`dnf install age`;
-      sops from dnf if packaged, or the release binary from getsops/sops)
-- [ ] **[Jim]** `age-keygen -o ~/.config/sops/age/keys.txt` on the laptop. Save the whole
-      file in the password manager. Copy it to the same path on jim-server, mode 600,
-      owned by `jim` (the bots run as `jim`, so sops finds it there with no config)
-- Decided: `secrets.enc.yaml` is committed. Recovery then needs only a clone and the key.
-  Every old value stays decryptable in git history, so if the age key ever leaks,
-  rotate the secrets themselves, not just the key
+- [ ] **[Jim]** `sudo dnf install age` on the laptop and on jim-server
+- [ ] **[Jim]** `age-keygen -o ~/.config/age/keys.txt` on the laptop (mode 600). Save the
+      whole file in the password manager. Copy it to the same path on jim-server, mode
+      600, owned by `jim` (the bots run as `jim`). `JIMBARRETT_AGE_KEY` overrides the path
+- [ ] **[Jim]** `age-keygen -y ~/.config/age/keys.txt > .age-recipients` in the repo, and
+      commit it. It's the public key, one per line: adding a line (a second machine, a
+      backup key) and re-saving the secrets encrypts to that key too
+- Decided: `secrets.yaml.age` is committed (ASCII-armoured). Recovery then needs only a
+  clone and the key. Every old value stays decryptable in git history, so if the age key
+  ever leaks, rotate the secrets themselves, not just the key
 
 Code:
-- [ ] **[Claude]** `.sops.yaml` at the repo root: a creation rule for `secrets.enc.yaml`
-      with Jim's age public key as recipient
-- [ ] **[Claude]** One-off exporter `gcp_util/export_secrets.py`:
+- [x] **[Claude]** One-off exporter `gcp_util/export_secrets.py`:
   - Lists every secret in the project and fetches the **version the code reads**.
     `TELEGRAM_USER_ID`, `TELEGRAM_BOT_RESPONSE_TOKEN` and `OPENROUTER_KEY` are pinned to
     version 1, not `latest`, and the script flags any secret where the two differ
-  - Pipes plaintext YAML straight into `sops --encrypt`, so it never touches disk
+  - Pipes plaintext YAML straight into `age --encrypt`, so it never touches disk
   - Covers `DRIVE_OAUTH_TOKEN` (a JSON string) and the per-player
     `TRMNL_CHESS_WEBHOOK_URL_<USER>` secrets
-- [ ] **[Claude]** New `util/secrets.py`:
-  - Runs `sops -d` once per process (cached) and looks secrets up by name
-  - Path comes from `JIMBARRETT_SECRETS_FILE`; by default it's the repo-root `secrets.enc.yaml`
+- [x] **[Claude]** New `util/secrets.py`:
+  - Runs `age -d` once per process (cached) and looks secrets up by name
+  - Path comes from `JIMBARRETT_SECRETS_FILE`; by default it's the repo-root `secrets.yaml.age`
   - A missing name raises `SecretNotFound(KeyError)`
   - The existing getters (`get_swedish_bot_key()` and so on) keep their names, so calling
     code changes only in its import line
-- [ ] **[Claude]** Point every `from gcp_util.secrets import …` at `util.secrets`
+  - `uv run python -m util.secrets edit`: decrypts into `/dev/shm`, opens `$EDITOR`,
+    checks the result is a YAML mapping, encrypts to `.age-recipients`, deletes the plaintext
+- [x] **[Claude]** Point every `from gcp_util.secrets import …` at `util.secrets`
       (about 25 call sites)
-- [ ] **[Claude]** Replace `google.api_core.exceptions.NotFound` with `SecretNotFound` in
+- [x] **[Claude]** Replace `google.api_core.exceptions.NotFound` with `SecretNotFound` in
       `chess_panel/trmnl.py` and `fitness/trmnl.py`
-- [ ] **[Claude]** `gcp_util/drive.py`: read the token from `util.secrets`, and rewrite the
-      renewal steps in its docstring to "`sops secrets.enc.yaml`, replace `DRIVE_OAUTH_TOKEN`"
-- [ ] **[Claude]** Tests. Lookup and missing-name behaviour use a stubbed decrypt. One
-      round-trip test generates a throwaway age key and is skipped if `sops`/`age` aren't
-      installed
+- [x] **[Claude]** `gcp_util/drive.py`: read the token from `util.secrets`, and rewrite the
+      renewal steps in its docstring for the edit helper
+- [x] **[Claude]** Tests. Lookup and error behaviour use a stubbed decrypt. Round trips and
+      the edit helper use a throwaway age key, and skip if `age` isn't installed
 
 Cutover:
-- [ ] **[Jim]** Run the exporter (it needs the current GCP credentials) and commit `secrets.enc.yaml`
+- [ ] **[Jim]** `uv run python -m gcp_util.export_secrets --dry-run` to check the list, then
+      without `--dry-run` (both need the current GCP credentials). Commit `secrets.yaml.age`
 - [ ] **[Jim]** Merge, update the deploy clone, `sudo systemctl restart telegram-bot triage-backend`,
       and watch `journalctl -u telegram-bot -f` through one round of every scheduled job
 - [ ] Leave Secret Manager untouched until phase 5 as the fallback
 
-From now on, add a secret with `sops secrets.enc.yaml` (edit, save, commit), then redeploy.
+From now on, add or change a secret with `uv run python -m util.secrets edit`, commit,
+then redeploy.
 
 ## Phase 2: CI on jim-server (Forgejo Actions)
 
@@ -107,7 +115,7 @@ From now on, add a secret with `sops secrets.enc.yaml` (edit, save, commit), the
 - [ ] **[Claude]** `.forgejo/workflows/pr.yml`, two jobs:
   - `website`: `npm ci`, `npm run lint`, `npm run build` (replaces `pull_requests.yml`)
   - `python`: `uv sync`, `uv run pytest`. The Python side has no CI today. Tests that
-    need sops/age or network skip themselves
+    need age or network skip themselves
 - [ ] **[Jim]** Open a test PR and see the checks run in Forgejo
 
 The deploy workflow comes in phase 3, because it deploys to Bunny rather than App Engine.
@@ -172,7 +180,7 @@ Bunny setup:
     overwritten in place daily, and panels on redraws. A short cache time means the
     server needs no purge key. Memes are named by date, so they need no rule
 - [ ] **[Jim]** Storage zone `jimbarrett-diary`: private, **no pull zone**
-- [ ] **[Jim]** Add both zones' storage passwords to `secrets.enc.yaml`
+- [ ] **[Jim]** Add both zones' storage passwords to `secrets.yaml.age`
       (`BUNNY_PUBLIC_STORAGE_PASSWORD`, `BUNNY_DIARY_STORAGE_PASSWORD`)
 
 Code:
@@ -254,5 +262,6 @@ After phases 1–4 have run cleanly for about two weeks:
 - Whether `/mnt/storage/data/gb_agent` (5.1 GB) is in the restic backup (check
   `TIER1_PATHS` and `excludes.txt`; both are root-only)
 
+Settled 2026-12-20: plain age instead of sops (dnf-packaged).
 Settled 2026-12-12: secrets file committed; Bunny DNS; `files.jimbarrett.dev`; Python
 tests in CI; storage region by proximity (no price difference).

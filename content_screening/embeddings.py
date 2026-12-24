@@ -13,7 +13,7 @@ from typing import List, Optional
 import requests
 
 from content_screening.models import Article
-from gcp_util.secrets import get_openrouter_api_key
+from util.secrets import get_openrouter_api_key
 from util.logging_util import setup_logger
 
 logger = setup_logger(__name__)

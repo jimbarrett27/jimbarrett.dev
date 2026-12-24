@@ -11,7 +11,7 @@ from telegram.ext import (
     ContextTypes,
 )
 
-from gcp_util.secrets import get_swedish_bot_key, get_minecraft_bot_key, get_photos_bot_key, get_dnd_bot_key, get_memes_bot_key, get_voice_notes_bot_key
+from util.secrets import get_swedish_bot_key, get_minecraft_bot_key, get_photos_bot_key, get_dnd_bot_key, get_memes_bot_key, get_voice_notes_bot_key
 from swedish.database import init_db as init_swedish_db, populate_db
 from swedish import swedish_bot
 from photos.photos_bot import get_handlers as get_photo_handlers

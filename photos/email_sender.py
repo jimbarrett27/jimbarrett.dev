@@ -3,7 +3,7 @@ from email.mime.multipart import MIMEMultipart
 from email.mime.base import MIMEBase
 from email import encoders
 
-from gcp_util.secrets import get_photo_email_address, get_photo_email_password
+from util.secrets import get_photo_email_address, get_photo_email_password
 from util.logging_util import setup_logger
 
 logger = setup_logger(__name__)

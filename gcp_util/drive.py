@@ -2,8 +2,9 @@
 
 The tablet's Drive integration uses the same account, so a folder here is what the
 reMarkable sees. Credentials are an OAuth refresh token (an "authorized user" JSON:
-client id, client secret, refresh token) kept in Secret Manager as
-``DRIVE_OAUTH_TOKEN``. App passwords don't work for the Drive API, hence OAuth.
+client id, client secret, refresh token) kept in ``secrets.yaml.age`` as
+``DRIVE_OAUTH_TOKEN`` (see ``util.secrets``). App passwords don't work for the
+Drive API, hence OAuth.
 
 The token carries the full ``drive`` scope so the server can read files it didn't
 create (papers added by hand, exports written by the tablet), not just its own.
@@ -20,12 +21,15 @@ Regenerating the token (only if it's revoked, or unused for ~6 months):
    Sign in as the photos account. On a headless server, the browser's redirect to
    ``localhost:<port>`` fails on the laptop; paste that URL into ``curl`` on the
    server to complete the flow.
-3. Add ``creds.to_json()`` as a new version of the ``DRIVE_OAUTH_TOKEN`` secret,
-   then delete the client JSON.
+3. ``uv run python -m util.secrets edit``, replace ``DRIVE_OAUTH_TOKEN`` with
+   ``creds.to_json()`` (single-quoted, it's JSON), save, commit and redeploy. Then
+   delete the client JSON.
+
+The GCP project must outlive the rest of the GCP setup: it owns the OAuth client,
+and deleting it invalidates the refresh token.
 """
 
 import io
-import json
 import mimetypes
 from functools import lru_cache
 from pathlib import Path
@@ -35,10 +39,8 @@ from google.oauth2.credentials import Credentials
 from googleapiclient.discovery import build
 from googleapiclient.http import MediaFileUpload, MediaIoBaseDownload
 
-from gcp_util.secrets import GCPSecret, get_gcp_secret
+from util.secrets import get_drive_oauth_token
 
-PROJECT_ID = "personal-website-318015"
-TOKEN_SECRET_ID = "DRIVE_OAUTH_TOKEN"
 SCOPES = ["https://www.googleapis.com/auth/drive"]
 
 FOLDER_MIME = "application/vnd.google-apps.folder"
@@ -52,10 +54,7 @@ def get_drive_service():
     google-auth refreshes the short-lived access token from the stored refresh
     token on demand, so one cached client is fine for a long-running process.
     """
-    info = json.loads(
-        get_gcp_secret(GCPSecret(project_id=PROJECT_ID, secret_id=TOKEN_SECRET_ID, version="latest"))
-    )
-    creds = Credentials.from_authorized_user_info(info, SCOPES)
+    creds = Credentials.from_authorized_user_info(get_drive_oauth_token(), SCOPES)
     return build("drive", "v3", credentials=creds, cache_discovery=False)
 
 

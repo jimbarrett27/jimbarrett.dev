@@ -10,7 +10,7 @@ Or import and use programmatically:
     notify("Task completed!")
 """
 import sys
-from gcp_util.secrets import get_minecraft_bot_key
+from util.secrets import get_minecraft_bot_key
 from telegram_bot.telegram_bot import TelegramBot
 
 
