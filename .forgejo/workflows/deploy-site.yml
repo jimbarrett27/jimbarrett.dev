@@ -1,0 +1,50 @@
+# Builds jimbarrett.dev and uploads it to Bunny when a merge to main touches it.
+# Run it by hand from the Actions tab, or with `fj actions dispatch`.
+name: Deploy site
+
+on:
+  push:
+    branches: [main]
+    paths:
+      - 'website/**'
+      # The puzzles page is built from these.
+      - 'advent_of_code/**'
+      - 'project_euler/**'
+      - '.forgejo/workflows/deploy-site.yml'
+  workflow_dispatch:
+
+# One at a time, and never cut an upload short.
+concurrency:
+  group: deploy-site
+  cancel-in-progress: false
+
+jobs:
+  deploy:
+    runs-on: docker
+    container:
+      image: node:24-bookworm
+    timeout-minutes: 20
+    defaults:
+      run:
+        working-directory: website
+    steps:
+      - uses: actions/checkout@v7
+      - run: npm ci --no-audit --no-fund
+      - run: npm run lint
+      - run: npm run build
+      - name: Upload to Bunny
+        run: node build-scripts/deploy-bunny.mjs
+        env:
+          BUNNY_SITE_ZONE: ${{ vars.BUNNY_SITE_ZONE }}
+          BUNNY_SITE_STORAGE_HOST: ${{ vars.BUNNY_SITE_STORAGE_HOST }}
+          BUNNY_SITE_PULLZONE_ID: ${{ vars.BUNNY_SITE_PULLZONE_ID }}
+          BUNNY_SITE_STORAGE_PASSWORD: ${{ secrets.BUNNY_SITE_STORAGE_PASSWORD }}
+          # Expires around 2027-03-24: see docs/gcp-exit-plan.md.
+          BUNNY_PURGE_KEY: ${{ secrets.BUNNY_PURGE_KEY }}
+      - name: Check the live site is this build
+        run: |
+          for attempt in 1 2 3 4 5 6; do
+            if curl -fsS https://jimbarrett.dev/ | cmp - dist/website/browser/index.html; then exit 0; fi
+            sleep 5
+          done
+          exit 1

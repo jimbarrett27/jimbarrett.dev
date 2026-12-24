@@ -1,0 +1,38 @@
+# Checks on every pull request. Runs on the Forgejo runner on jim-server.
+name: PR checks
+
+on:
+  pull_request:
+
+jobs:
+  website:
+    runs-on: docker
+    container:
+      image: node:24-bookworm
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v7
+      - run: npm ci --no-audit --no-fund
+        working-directory: website
+      - run: npm run lint
+        working-directory: website
+      - run: npm run build
+        working-directory: website
+
+  python:
+    runs-on: docker
+    container:
+      image: node:24-bookworm # the checkout action needs node; uv brings its own Python
+    timeout-minutes: 30
+    env:
+      UV_VERSION: 0.13.8
+    steps:
+      - uses: actions/checkout@v7
+      - name: Install age and uv
+        run: |
+          apt-get update -qq
+          apt-get install -y -qq age
+          curl -LsSf "https://astral.sh/uv/$UV_VERSION/install.sh" | env UV_INSTALL_DIR=/usr/local/bin sh
+      - run: uv sync --locked --extra dev
+      # The reflow tests need Playwright's Chromium and skip themselves without it.
+      - run: uv run --no-sync pytest -q -rs
