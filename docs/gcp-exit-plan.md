@@ -134,13 +134,14 @@ Bunny setup:
 - [x] **[Jim]** Pull zone with that storage zone as origin. Note its ID and the
       `*.b-cdn.net` hostname
 - [x] **[Jim]** Create a **scoped API key** limited to this pull zone with `PullZone.Purge`,
-      for CI cache purges. Don't put the account-wide key in CI
+      for CI cache purges. Don't put the account-wide key in CI.
+      The key **expires around 2027-03-24** (90 days): replace it before then, or deploys
+      upload but fail at the purge
 - [ ] **[Jim]** Turn on **Force SSL** on the pull zone hostnames, once they have certificates
 - [x] **[Jim]** Edge rule **Override Browser Cache Time** of 1 year for file extensions `js`
       and `css` (all have a content hash in their name)
-- [ ] **[Jim]** Pull zone's general browser cache time: 5 minutes or so. It was 30 days on
-      the first deploy, `index.html` included, and a purge never reaches a visitor's browser.
-      **Must be fixed before cutover**
+- [x] **[Jim]** Pull zone's general browser cache time: 3 minutes (the default was 30 days,
+      `index.html` included, and a purge never reaches a visitor's browser)
 - [ ] **[Jim]** For CI, later: Forgejo repo Actions secrets: `BUNNY_SITE_STORAGE_PASSWORD` and
       `BUNNY_PURGE_KEY`. Variables: `BUNNY_SITE_ZONE`,
       `BUNNY_SITE_STORAGE_HOST`, `BUNNY_SITE_PULLZONE_ID`
