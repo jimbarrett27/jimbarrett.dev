@@ -7,7 +7,7 @@ server work that only Jim can do. **[Claude]** marks code changes on this branch
 
 | Today (GCP) | Target | Used by |
 |---|---|---|
-| Secret Manager, ~20 secrets | **age**: `secrets.yaml.age` committed, age key in the password manager | `gcp_util/secrets.py`, `gcp_util/drive.py` |
+| Secret Manager, ~20 secrets | **age**: `~/data/secrets.yaml.age` on jim-server, in the nightly backup; age key in the password manager | `gcp_util/secrets.py`, `gcp_util/drive.py` |
 | Cloud Build (on the GitHub mirror) | **Forgejo Actions**, runner on jim-server | `website/infrastructure/*.yml` |
 | App Engine | **Bunny** storage zone + pull zone | `website/` |
 | GCS `personal-website-318015-tapestry` (public, CORS) | Bunny public zone | `tapestry/storage.py`, site's tapestry page |
@@ -60,15 +60,20 @@ shows the whole file changed rather than which secret. That's fine for one edito
 
 Setup:
 - [ ] **[Jim]** `sudo dnf install age` on the laptop (done on jim-server 2026-12-24)
-- [ ] **[Jim]** `age-keygen -o ~/.config/age/keys.txt` on the laptop (mode 600). Save the
+- [x] **[Jim]** `age-keygen -o ~/.config/age/keys.txt` on the laptop (mode 600). Save the
       whole file in the password manager. Copy it to the same path on jim-server, mode
       600, owned by `jim` (the bots run as `jim`). `JIMBARRETT_AGE_KEY` overrides the path
-- [ ] **[Jim]** `age-keygen -y ~/.config/age/keys.txt > .age-recipients` in the repo, and
+- [x] **[Jim]** `age-keygen -y ~/.config/age/keys.txt > .age-recipients` in the repo, and
       commit it. It's the public key, one per line: adding a line (a second machine, a
       backup key) and re-saving the secrets encrypts to that key too
-- Decided: `secrets.yaml.age` is committed (ASCII-armoured). Recovery then needs only a
-  clone and the key. Every old value stays decryptable in git history, so if the age key
-  ever leaks, rotate the secrets themselves, not just the key
+- Decided 2026-12-24: the encrypted file is **not** committed, because the GitHub mirror is
+  public and a published copy could never be withdrawn. It lives at
+  `/home/jim/data/secrets.yaml.age` and is backed up nightly with the rest of `~/data`.
+  Recovery needs that file (from restic) and the age key (from the password manager)
+- [ ] **[Jim]** Confirm `/home/jim/data` is in `TIER1_PATHS` and not in `excludes.txt`
+      (`/etc/homebackup`, root-only), then after the next nightly run check that the file
+      is in the latest snapshot
+- [ ] **[Jim]** Save a copy of the encrypted file in the password manager too
 
 Code:
 - [x] **[Claude]** One-off exporter `gcp_util/export_secrets.py`:
@@ -80,7 +85,8 @@ Code:
     `TRMNL_CHESS_WEBHOOK_URL_<USER>` secrets
 - [x] **[Claude]** New `util/secrets.py`:
   - Runs `age -d` once per process (cached) and looks secrets up by name
-  - Path comes from `JIMBARRETT_SECRETS_FILE`; by default it's the repo-root `secrets.yaml.age`
+  - Path comes from `JIMBARRETT_SECRETS_FILE`; by default it's
+    `secrets.yaml.age` in `JIMBARRETT_DATA_DIR`, or in `~/data` if that is unset
   - A missing name raises `SecretNotFound(KeyError)`
   - The existing getters (`get_swedish_bot_key()` and so on) keep their names, so calling
     code changes only in its import line
@@ -96,14 +102,13 @@ Code:
       the edit helper use a throwaway age key, and skip if `age` isn't installed
 
 Cutover:
-- [ ] **[Jim]** `uv run python -m gcp_util.export_secrets --dry-run` to check the list, then
-      without `--dry-run` (both need the current GCP credentials). Commit `secrets.yaml.age`
+- [x] **[Jim]** Export the secrets (done 2026-12-24; every secret the bots read is there)
 - [ ] **[Jim]** Merge, update the deploy clone, `sudo systemctl restart telegram-bot triage-backend`,
       and watch `journalctl -u telegram-bot -f` through one round of every scheduled job
 - [ ] Leave Secret Manager untouched until phase 5 as the fallback
 
-From now on, add or change a secret with `uv run python -m util.secrets edit`, commit,
-then redeploy.
+From now on, add or change a secret with `uv run python -m util.secrets edit`, then
+`sudo systemctl restart telegram-bot triage-backend`.
 
 ## Phase 2: CI on jim-server (Forgejo Actions)
 
@@ -282,6 +287,6 @@ After phases 1–4 have run cleanly for about two weeks:
   `TIER1_PATHS` and `excludes.txt`; both are root-only)
 
 Settled 2026-12-20: plain age instead of sops (dnf-packaged).
-Settled 2026-12-24: DNS stays on Cloudflare; website moves first.
-Settled 2026-12-12: secrets file committed; `files.jimbarrett.dev`; Python
+Settled 2026-12-24: secrets file kept out of the repo (public mirror); DNS stays on Cloudflare; website moves first.
+Settled 2026-12-12: `files.jimbarrett.dev`; Python
 tests in CI; storage region by proximity (no price difference).

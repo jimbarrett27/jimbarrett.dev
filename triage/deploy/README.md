@@ -66,21 +66,13 @@ deploy/deploy.sh                     # builds the UI into /home/jim/data/triage-
 ## Zotero credentials (build step 7)
 
 `deep` decisions push the paper into your personal Zotero library. Both
-credentials live in GCP Secret Manager (matching the Telegram bot's secrets), so
-the backend fetches them at push time and nothing sensitive sits in the env file:
+credentials live in the age-encrypted secrets file (see "Secrets" in
+`deploy/README.md`), so nothing sensitive sits in the env file. Add them with
+`uv run python -m util.secrets edit`, then restart `triage-backend`:
 
-1. **API key** — create at <https://www.zotero.org/settings/security> →
-   *Applications* (needs read/write to your personal library):
-   ```bash
-   printf %s 'PASTE_KEY' | gcloud secrets create ZOTERO_API_KEY \
-     --project=personal-website-318015 --data-file=-
-   # later rotations: gcloud secrets versions add ZOTERO_API_KEY --data-file=-
-   ```
-2. **User ID** — the numeric *userID* shown on that same settings page:
-   ```bash
-   printf %s 'NUMERIC_USER_ID' | gcloud secrets create ZOTERO_USER_ID \
-     --project=personal-website-318015 --data-file=-
-   ```
+1. `ZOTERO_API_KEY`: create it at <https://www.zotero.org/settings/security> →
+   *Applications* (needs read/write to your personal library).
+2. `ZOTERO_USER_ID`: the numeric *userID* shown on that same settings page. Quote it.
 
 Enable pushing with `TRIAGE_ZOTERO_ENABLED=true` in `/etc/triage.env` (empty/false
 disables it — dev default). A push failure is recorded on the row (`zotero_error`)

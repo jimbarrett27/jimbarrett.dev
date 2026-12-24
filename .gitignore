@@ -1,6 +1,9 @@
 **/__pycache__/**
 build/
 *.db
+# Encrypted, but the repo has a public mirror: it lives in ~/data (util/secrets.py)
+secrets.yaml.age
+secrets.yaml.age.tmp
 *.db.bak
 *.db.bak-*
 instructions.md

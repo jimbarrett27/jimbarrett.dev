@@ -63,6 +63,18 @@ location and restart. If you move it under `/mnt/storage`, add
 `nofail`, and SQLite responds to a missing path by creating a new empty database
 rather than failing, so the bot would come up healthy with no history.
 
+## Secrets
+
+Credentials are in `/home/jim/data/secrets.yaml.age`, encrypted with `age` and read by
+`util/secrets.py`. The key is `~/.config/age/keys.txt`, with a copy in the password
+manager: without it the file can't be opened. The file isn't in git, because the GitHub
+mirror is public. To add or change a secret:
+
+```sh
+uv run python -m util.secrets edit    # opens $EDITOR on the decrypted YAML
+sudo systemctl restart telegram-bot triage-backend
+```
+
 ## Scheduled jobs
 
 There are no cron jobs or systemd timers. Everything periodic is a
@@ -125,8 +137,8 @@ data, so nothing else changes). A
 player whose secret doesn't exist yet is skipped with a warning, so either panel
 can go live first. To add one:
 
-    printf '%s' "$WEBHOOK_URL" | gcloud secrets create TRMNL_CHESS_WEBHOOK_URL_NASLUNDX \
-        --project=personal-website-318015 --replication-policy=automatic --data-file=-
+    uv run python -m util.secrets edit    # add  TRMNL_CHESS_WEBHOOK_URL_NASLUNDX: "<url>"
+    sudo systemctl restart telegram-bot
 
 The job pushes every 15 minutes from the bot process, like the other panels. Check
 by hand with `uv run python -m chess_panel.trmnl --dry-run`.

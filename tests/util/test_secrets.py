@@ -106,7 +106,10 @@ def test_missing_key(tmp_path, monkeypatch):
 def test_default_paths(monkeypatch):
     monkeypatch.delenv("JIMBARRETT_SECRETS_FILE", raising=False)
     monkeypatch.delenv("JIMBARRETT_AGE_KEY", raising=False)
-    assert secrets.secrets_file() == secrets.REPO_ROOT / "secrets.yaml.age"
+    monkeypatch.delenv("JIMBARRETT_DATA_DIR", raising=False)
+    assert secrets.secrets_file() == Path.home() / "data" / "secrets.yaml.age"
+    monkeypatch.setenv("JIMBARRETT_DATA_DIR", "/somewhere/data")
+    assert secrets.secrets_file() == Path("/somewhere/data/secrets.yaml.age")
     assert secrets.key_file().parts[-3:] == (".config", "age", "keys.txt")
 
 

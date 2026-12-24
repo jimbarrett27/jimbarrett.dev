@@ -1,6 +1,8 @@
 """Credentials, read from the age-encrypted ``secrets.yaml.age``.
 
-The file is committed, encrypted to the public keys listed in ``.age-recipients``.
+The file lives with the rest of the server's runtime data, in ``~/data``, and is backed
+up with it. It is **not** committed: this repo has a public mirror. It is encrypted to
+the public keys listed in ``.age-recipients``.
 Each machine that runs the bots keeps the private key at ``~/.config/age/keys.txt``
 (or wherever ``JIMBARRETT_AGE_KEY`` says). The whole file is decrypted once per
 process, then secrets are looked up by name.
@@ -10,10 +12,12 @@ To add or change a secret::
     uv run python -m util.secrets edit
 
 which decrypts into RAM (``/dev/shm``), opens ``$EDITOR``, and encrypts the result
-again. Commit and redeploy.
+again. Then ``sudo systemctl restart telegram-bot triage-backend``.
 
-``JIMBARRETT_SECRETS_FILE`` points at a different file (tests, or a deploy that keeps
-it outside the checkout). Unset, it is ``secrets.yaml.age`` at the repo root.
+``JIMBARRETT_SECRETS_FILE`` points at a different file. Unset, it is ``secrets.yaml.age``
+in ``JIMBARRETT_DATA_DIR``, or in ``~/data`` if that is unset too. Unlike
+:func:`util.paths.data_path` it never falls back to the repo root, so every checkout and
+shell on the server edits and reads the one file the services use.
 """
 
 import json
@@ -42,7 +46,10 @@ class SecretsUnavailable(RuntimeError):
 
 def secrets_file() -> Path:
     configured = os.environ.get("JIMBARRETT_SECRETS_FILE")
-    return Path(configured).expanduser() if configured else REPO_ROOT / "secrets.yaml.age"
+    if configured:
+        return Path(configured).expanduser()
+    data = os.environ.get("JIMBARRETT_DATA_DIR") or "~/data"
+    return Path(data).expanduser() / "secrets.yaml.age"
 
 
 def key_file() -> Path:
@@ -265,7 +272,7 @@ def main() -> None:
     if sys.argv[1:] != ["edit"]:
         sys.exit("usage: python -m util.secrets edit")
     changed = edit()
-    print(f"{secrets_file()} {'updated; commit it and redeploy' if changed else 'unchanged'}")
+    print(f"{secrets_file()} {'updated; restart the services to pick it up' if changed else 'unchanged'}")
 
 
 if __name__ == "__main__":
