@@ -47,7 +47,7 @@ phase 5, except the App Engine versions in phase 3.
   - [ ] Any Cloud Scheduler jobs, Functions, Cloud Run services or Pub/Sub topics
   - [ ] Service accounts, and which key jim-server authenticates with
         (`GOOGLE_APPLICATION_CREDENTIALS` or gcloud ADC)
-- [ ] **[Jim]** Create a Bunny account. The 14-day trial needs no card. Add credit
+- [x] **[Jim]** Create a Bunny account. The 14-day trial needs no card. Add credit
       before it ends. Billing is a $1/month minimum, which the site and buckets
       won't exceed.
 
@@ -126,26 +126,28 @@ The deploy workflow comes in phase 3, because it deploys to Bunny rather than Ap
 ## Phase 3: website → Bunny
 
 Bunny setup:
-- [ ] **[Jim]** Storage zone `jimbarrett-site`: Standard (HDD), region nearest jim-server
+- [x] **[Jim]** Storage zone `jimbarrett-site`: Standard (HDD), region nearest jim-server
       (the price is the same everywhere), no replication to start
-- [ ] **[Jim]** In the zone's Settings → Error handling, set **404 File path** `/index.html`
+- [x] **[Jim]** In the zone's Settings → Error handling, set **404 File path** `/index.html`
       and tick **Rewrite 404 to 200**. That's the SPA fallback `app.yaml` does today.
       Paths with a file extension still 404 properly
-- [ ] **[Jim]** Pull zone with that storage zone as origin. Note its ID and the
+- [x] **[Jim]** Pull zone with that storage zone as origin. Note its ID and the
       `*.b-cdn.net` hostname
-- [ ] **[Jim]** Create a **scoped API key** limited to this pull zone with `PullZone.Purge`,
+- [x] **[Jim]** Create a **scoped API key** limited to this pull zone with `PullZone.Purge`,
       for CI cache purges. Don't put the account-wide key in CI
 - [ ] **[Jim]** Turn on **Force SSL** on the pull zone hostnames, once they have certificates
-- [ ] **[Jim]** Browser caching: an edge rule **Override Browser Cache Time** of 1 year for file
-      extensions `js` and `css` (all have a content hash in their name). Everything else,
-      `index.html` above all, must be short or revalidated: a purge clears Bunny's cache,
-      never a visitor's browser
+- [x] **[Jim]** Edge rule **Override Browser Cache Time** of 1 year for file extensions `js`
+      and `css` (all have a content hash in their name)
+- [ ] **[Jim]** Pull zone's general browser cache time: 5 minutes or so. It was 30 days on
+      the first deploy, `index.html` included, and a purge never reaches a visitor's browser.
+      **Must be fixed before cutover**
 - [ ] **[Jim]** For CI, later: Forgejo repo Actions secrets: `BUNNY_SITE_STORAGE_PASSWORD` and
       `BUNNY_PURGE_KEY`. Variables: `BUNNY_SITE_ZONE`,
       `BUNNY_SITE_STORAGE_HOST`, `BUNNY_SITE_PULLZONE_ID`
 
 Code:
-- [x] **[Claude]** `website/build-scripts/deploy-bunny.mjs` (tested against a local fake server, not Bunny yet):
+- [x] **[Claude]** `website/build-scripts/deploy-bunny.mjs` (first deploy 2026-12-24;
+      credentials for hand deploys are in `~/.config/bunny-site.env` on jim-server):
   - PUTs every file in `dist/website/browser/` to the storage zone with the `AccessKey`
     header, then `POST https://api.bunny.net/pullzone/{id}/purgeCache`
   - **Doesn't delete old files.** Hashed bundles from the previous build stay, so a
