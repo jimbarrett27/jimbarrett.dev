@@ -24,20 +24,24 @@ that project with billing unlinked and only the Drive API enabled.
 The gb-agent bucket no longer exists (checked 2026-12-12). Everything it held was a
 pruned copy of `/mnt/storage/data/gb_agent`, which is still on disk.
 
-**Order:** secrets first (everything else reads credentials through them), then CI, the
-site, the buckets, and finally teardown. Each phase can be shipped and left running on
-its own. Nothing on GCP is deleted until phase 5.
+**Order** (revised 2026-12-24): website first, deployed by hand from a checkout, since it
+doesn't read anything from the secrets file. Secrets, CI and the site's deploy workflow
+follow, then the buckets, and finally teardown. Phase numbers are names, not the order.
+Each phase can be shipped and left running on its own. Nothing on GCP is deleted until
+phase 5, except the App Engine versions in phase 3.
 
 ---
 
 ## Phase 0: inventory and accounts
 
 - [ ] **[Jim]** GCP console audit. Note anything not covered by the table above:
-  - [ ] Where jimbarrett.dev's DNS is hosted (registrar? Cloud DNS?) and every record in it,
-        especially `triage.home.jimbarrett.dev`
-  - [ ] How Caddy gets the certificate for `triage.home.jimbarrett.dev`. A tailnet-only host
-        usually means an ACME **DNS challenge**, which ties Caddy to the DNS provider. If so,
-        moving DNS in phase 3 means switching Caddy's DNS plugin and API token at the same time
+  - [x] DNS is on **Cloudflare**, with the apex and `www` proxied through it (checked
+        2026-12-24). No DNSSEC DS record and no CAA records. The domain also has MX and
+        SPF records for Namecheap email forwarding (`eforward*.registrar-servers.com`)
+  - [ ] Export the full Cloudflare zone file; public lookups can't list every record
+  - [x] Caddy on jim-server gets its certificates by a **Cloudflare DNS challenge**
+        (`acme_dns cloudflare`, custom image `caddy-cloudflare`), for `home.jimbarrett.dev`
+        and `*.home.jimbarrett.dev`: every home service, Forgejo included, not just triage
   - [ ] App Engine custom domain mappings and managed certificates
   - [ ] Cloud Build triggers and the GitHub connection
   - [ ] Storage buckets (the seven above as of 2026-12-12)
@@ -132,35 +136,53 @@ Bunny setup:
       `*.b-cdn.net` hostname
 - [ ] **[Jim]** Create a **scoped API key** limited to this pull zone with `PullZone.Purge`,
       for CI cache purges. Don't put the account-wide key in CI
-- [ ] **[Jim]** Forgejo repo Actions secrets: `BUNNY_SITE_STORAGE_PASSWORD` and
-      `BUNNY_PURGE_KEY`. Variables: `BUNNY_SITE_ZONE`, `BUNNY_SITE_PULLZONE_ID`
+- [ ] **[Jim]** Turn on **Force SSL** on the pull zone hostnames, once they have certificates
+- [ ] **[Jim]** Browser caching: an edge rule **Override Browser Cache Time** of 1 year for file
+      extensions `js` and `css` (all have a content hash in their name). Everything else,
+      `index.html` above all, must be short or revalidated: a purge clears Bunny's cache,
+      never a visitor's browser
+- [ ] **[Jim]** For CI, later: Forgejo repo Actions secrets: `BUNNY_SITE_STORAGE_PASSWORD` and
+      `BUNNY_PURGE_KEY`. Variables: `BUNNY_SITE_ZONE`,
+      `BUNNY_SITE_STORAGE_HOST`, `BUNNY_SITE_PULLZONE_ID`
 
 Code:
-- [ ] **[Claude]** `website/build-scripts/deploy-bunny.mjs`:
+- [x] **[Claude]** `website/build-scripts/deploy-bunny.mjs` (tested against a local fake server, not Bunny yet):
   - PUTs every file in `dist/website/browser/` to the storage zone with the `AccessKey`
     header, then `POST https://api.bunny.net/pullzone/{id}/purgeCache`
   - **Doesn't delete old files.** Hashed bundles from the previous build stay, so a
     visitor still holding the old `index.html` can load its lazy chunks. Prune stale
     bundles every so often by hand, or later in the script
-- [ ] **[Claude]** `.forgejo/workflows/deploy-site.yml`:
+- [ ] **[Claude]** After phase 2, `.forgejo/workflows/deploy-site.yml`:
   - Runs on push to `main` with `paths:` `website/**`, `advent_of_code/**`,
     `project_euler/**`. The puzzles filter now lives in the repo instead of the GCP console
   - Steps: `npm ci`, `npm run build`, deploy script
-- [ ] **[Jim]** Merge, then check the site on the `b-cdn.net` hostname. App Engine is still
-      live. Check: home, a hard refresh on a deep link (`/blog/<post>`), the puzzles page,
+- [ ] Build and run the deploy script by hand, then check the site on the `b-cdn.net`
+      hostname. App Engine is still live. Check: content types and `Cache-Control` headers, home, a hard refresh on a deep link (`/blog/<post>`), the puzzles page,
       the tapestry page (still on GCS at this point), a missing `.js` returns 404
 
-DNS cutover:
-- [ ] **[Jim]** Move DNS to **Bunny DNS** (decided). It's free beyond the $1 account
-      minimum, flattens the apex CNAME a pull zone needs, and issues wildcard
-      certificates. Recreate every record in Bunny DNS first, including
-      `triage.home`. If Caddy uses a DNS challenge, switch it to the Bunny DNS plugin
-      with a Bunny API key at the same time (phase 0 note). Then change the
-      nameservers at the registrar to `coco.bunny.net` / `kiki.bunny.net`
-- [ ] **[Jim]** Lower the DNS TTLs a day ahead
-- [ ] **[Jim]** Add `jimbarrett.dev` (and `www`) as pull zone hostnames, switch DNS, then
-      **Enable → Free Let's Encrypt certificate** on each hostname once the record resolves.
-      Check CAA records allow `letsencrypt.org`
+Until the workflow exists, every site change has to be deployed by hand after cutover;
+Cloud Build keeps deploying to App Engine only.
+
+Site cutover, with DNS still on Cloudflare:
+- [ ] **[Jim]** Add `jimbarrett.dev` and `www.jimbarrett.dev` as pull zone hostnames
+- [ ] **[Jim]** Issue their certificates **before** switching, with Bunny's seamless migration
+      (a TXT record proves ownership). `.dev` is HTTPS-only, so a gap would be an outage
+- [ ] **[Jim]** In Cloudflare, replace the apex and `www` records with CNAMEs to the
+      `*.b-cdn.net` hostname, **DNS only** (grey cloud). Cloudflare flattens the apex one.
+      Keep the old values: putting them back is the rollback
+
+Moving DNS to **Bunny DNS** (decided), as a separate step once the site has settled:
+- [ ] **[Jim]** A day ahead, lower the TTLs on the records at Cloudflare. The nameserver
+      delegation's own TTL is set by the `.dev` registry and can't be lowered
+- [ ] **[Jim]** Import the Cloudflare zone file into Bunny DNS and compare every record,
+      including MX, SPF and `triage.home`. Replace the apex and `www` with pull zone records
+- [ ] Rebuild the Caddy image with the Bunny DNS plugin and switch `acme_dns` and its token
+      at the same time as the nameservers. Existing certificates keep working meanwhile,
+      but renewals fail for every home service until this is done
+- [ ] **[Jim]** Check DNSSEC is still off, then set the registrar's nameservers to
+      `coco.bunny.net` / `kiki.bunny.net`. Leave the Cloudflare zone up for a few days
+
+Afterwards:
 - [ ] **[Jim]** After a week: in App Engine Settings, **disable the application**. App
       Engine apps can't be deleted without deleting the project. Then delete old versions
       and the custom domain mapping
