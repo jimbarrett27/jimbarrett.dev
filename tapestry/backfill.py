@@ -1,6 +1,6 @@
 """One-off: regenerate stored tapestry panels' artwork with the current model/prompt.
 
-Re-runs the generator over panels already in GCS, reusing each day's stored
+Re-runs the generator over panels already stored, reusing each day's stored
 stories so only the *artwork* changes (same news, new rendering). Panels are
 regenerated oldest-first and each one is given the freshly regenerated previous
 panel as its ``previous_svg``, so the seams actually join across the run.

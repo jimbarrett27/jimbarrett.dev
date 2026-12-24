@@ -11,11 +11,11 @@ Personal monorepo: a Python automation/bot codebase at the root, plus the
 
 | Path | What it is |
 |---|---|
-| `telegram_bot/`, `swedish/`, `minecraft/`, `diary/`, `photos/`, `memes/`, `dnd/` | Telegram bot surfaces, one per bot |
+| `telegram_bot/`, `swedish/`, `minecraft/`, `photos/`, `memes/`, `dnd/` | Telegram bot surfaces, one per bot |
 | `voice_notes/`, `handwritten_notes/` | Voice notes (local Whisper) and photos of handwritten notes (OpenRouter vision) → Obsidian vault; both on the voice notes bot |
 | `remarkable_drive/` | Polls the reMarkable's export folders in Drive (`reMarkable/` in the photos account) and dispatches by folder; `Notes/` → the handwritten notes pipeline |
 | `triage/` | FastAPI backend for the paper-triage app; its UI is the separate `triage` Angular app in `website/projects/triage/` |
-| `tapestry/` | Daily news-tapestry generator; writes SVG panels to GCS, rendered by the tapestry page in `website/` |
+| `tapestry/` | Daily news-tapestry generator; writes SVG panels to Bunny storage (`util/bunny_storage.py`), rendered by the tapestry page in `website/` |
 | `content_screening/` | Paper discovery/screening pipeline feeding `triage/` |
 | `advent_of_code/`, `project_euler/` | Puzzle solutions; exported to JSON at site build time by `website/build-scripts/process-puzzles.js`. AoC inputs live under `data_path("aoc_inputs")`, gitignored |
 | `llm/`, `agents/`, `gcp_util/`, `util/` | Shared helpers |
@@ -23,7 +23,7 @@ Personal monorepo: a Python automation/bot codebase at the root, plus the
 ## Runtime data
 
 The SQLite databases and state files the bots write (`content_screening.db`,
-`flashcards.db`, `dnd.db`, `diary/entries/`, `memes/recent_templates.json`) are
+`flashcards.db`, `dnd.db`, `memes/recent_templates.json`) are
 **not** part of the checkout. Resolve their paths through `util.paths`
 (`data_path`, `sqlite_url`) rather than relative to the cwd or `__file__`.
 

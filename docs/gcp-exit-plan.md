@@ -12,7 +12,7 @@ server work that only Jim can do. **[Claude]** marks code changes on this branch
 | App Engine | **Bunny** storage zone + pull zone | `website/` |
 | GCS `personal-website-318015-tapestry` (public, CORS) | Bunny public zone | `tapestry/storage.py`, site's tapestry page |
 | GCS `personal-website-318015-trmnl` (public) | Bunny public zone | `memes/storage.py` |
-| GCS `jimmy-diary-eu` (private backups) | Bunny private zone (no pull zone) | `diary/storage.py` |
+| GCS `jimmy-diary-eu` (private backups) | None: the diary bot is retired, its entries stay in `~/data/diary` | nothing |
 | GCS `homelab-restic-e9f5da` (restic repo, ~38 GB, Standard, us-central1) | Open: see phase 4b | `homebackup-tier1` on jim-server (not in this repo) |
 | GCS `*.appspot.com`, `staging.*.appspot.com`, `*-cloudbuild-logs` | Deleted with App Engine / Cloud Build | nothing after phases 2–3 |
 
@@ -119,7 +119,7 @@ From now on, add or change a secret with `uv run python -m util.secrets edit`, t
   the home server
 - [x] **[Claude]** `.forgejo/workflows/pr.yml`, two jobs: `website` (install, lint, build;
       replaces `pull_requests.yml`) and `python` (`uv sync`, `pytest`, with `age` installed)
-- [ ] **[Jim]** Open a test PR and see the checks run in Forgejo
+- [x] Open a test PR and see the checks run in Forgejo
 
 The deploy workflow comes in phase 3, because it deploys to Bunny rather than App Engine.
 
@@ -187,50 +187,42 @@ Afterwards:
 ## Phase 4: buckets → Bunny
 
 Bunny setup:
-- [ ] **[Jim]** Storage zone `jimbarrett-public` with pull zone hostname
-      **`files.jimbarrett.dev`**. A hostname we own means public URLs never
-      change again, even if storage moves later. Layout: `tapestry/…`, `memes/…`
-- [ ] **[Jim]** In Cloudflare, add a `files` CNAME to that pull zone's `*.b-cdn.net` hostname,
-      **DNS only**, then issue its certificate in Bunny
-- [ ] **[Jim]** Edge rules on that pull zone:
-  - **Set Response Header** `Access-Control-Allow-Origin: https://jimbarrett.dev` on
-    trigger path `*/tapestry/*`. Bunny has no CORS toggle; this replaces the GCS CORS rule
-  - **Override Cache Time** of about 300 s on `*/tapestry/*.json`. `index.json` is
-    overwritten in place daily, and panels on redraws. A short cache time means the
-    server needs no purge key. Memes are named by date, so they need no rule
-- [ ] **[Jim]** Storage zone `jimbarrett-diary`: private, **no pull zone**
-- [ ] **[Jim]** Add both zones' storage passwords to `secrets.yaml.age`
-      (`BUNNY_PUBLIC_STORAGE_PASSWORD`, `BUNNY_DIARY_STORAGE_PASSWORD`)
+- [x] **[Jim]** Storage zone `jimbarrett-public` with a pull zone. Public URLs use a hostname
+      we own, **`files.jimbarrett.dev`**, so they never change again, even if storage
+      moves later. Layout: `tapestry/…`, `memes/…`
+- [ ] **[Jim]** In Cloudflare, add a `files` CNAME to `jimbarrett-public.b-cdn.net`,
+      **DNS only**. Then add the hostname to the pull zone, issue its certificate and turn
+      on Force SSL
+- [ ] **[Jim]** That pull zone's caching: edge and browser cache times both 5 minutes.
+      `index.json` is overwritten in place daily, and panels on redraws. A short cache time
+      means the server needs no purge key
+- [ ] **[Jim]** Edge rule **Set Response Header** `Access-Control-Allow-Origin: *` on trigger
+      path `*/tapestry/*`. Not just `https://jimbarrett.dev`: that would break the page on
+      `www` and on the dev server. The files are public anyway
+- [ ] **[Jim]** Add the storage password to the secrets file as `BUNNY_PUBLIC_STORAGE_PASSWORD`
 
 Code:
-- [ ] **[Claude]** `util/bunny_storage.py`: a small `requests` client for the HTTP storage
-      API (`put`, `get`, `exists`, `delete`, `list`), one instance per zone. Not the S3
-      API, which is still in preview
-- [ ] **[Claude]** Port `tapestry/storage.py`. The JSON layout and object names stay the
-      same, because that layout is the site's contract (see `tapestry.interface.ts`)
-- [ ] **[Claude]** Port `memes/storage.py`: `PUBLIC_URL` becomes
-      `https://files.jimbarrett.dev/memes/<day>.png`. TRMNL receives the URL with every
-      push, so nothing changes on TRMNL's side
-- [ ] **[Claude]** Port `diary/storage.py` backups
-- [ ] **[Claude]** Delete `tapestry/setup_bucket.py` and `memes/setup_bucket.py`. Zone setup
-      is the manual steps above
-- [ ] **[Claude]** `website/src/environments/environment*.ts`: `tapestryBucketBase` →
-      `https://files.jimbarrett.dev/tapestry`
-- [ ] **[Claude]** One-off `tapestry/copy_from_gcs.py` that copies every existing panel,
-      alternate and `index.json` across. Diary needs no copy: the next save of each month's
-      file re-uploads it, or we upload them all once
+- [x] **[Claude]** `util/bunny_storage.py`: a small client for the HTTP storage API (not the
+      S3 API, which is still in preview)
+- [x] **[Claude]** Port `tapestry/storage.py` (same layout and names, which are the site's
+      contract) and `memes/storage.py`, and point the site at `files.jimbarrett.dev`
+- [x] **[Claude]** Remove the diary bot. `main.py` had stopped starting it, and its last entry
+      is from April 2026. The two entry files are in `~/data/diary`, in the nightly backup
+- [x] **[Claude]** One-off `tapestry/copy_from_gcs.py`. It never replaces a file already on
+      Bunny and merges the manifests, so it can be run again at any time
 
-Cutover (the bots and the site deploy separately, so the order matters):
-- [ ] **[Jim]** Run the copy script. Then merge, away from the time the daily tapestry job
-      runs. The site redeploys pointing at Bunny; then update the deploy clone and restart
-      the bots right away
-- [ ] **[Jim]** Run the copy script again to catch anything written to GCS between the
-      merge and the restart
-- [ ] **[Jim]** Check the next day: the tapestry page shows the new panel, the TRMNL meme
-      renders, and a diary entry shows up in the diary zone
+Cutover (the merge deploys the site at once, the bots only with `deploy/deploy.sh`):
+- [ ] Run the copy script **before** merging, and check the tapestry page against Bunny
+- [ ] **[Jim]** Merge, away from 09:00–10:00 when the tapestry and meme jobs run, then run
+      `deploy/deploy.sh` right away
+- [ ] Run the copy script again to catch anything written to GCS in between
+- [ ] Check the next day: the tapestry page shows the new panel, and the TRMNL meme renders
+      (once its webhook URL has been replaced)
 - [ ] **[Jim]** `homebackup-tier1` mirrors the GCS-only buckets into restic
       (`GCS_MIRROR_BUCKETS` in `/etc/homebackup/config.env`, via rclone). Point that at
-      the Bunny zones, or drop the tapestry/trmnl ones if they aren't worth backing up
+      Bunny, or drop it if the tapestry isn't worth backing up
+- [ ] Before phase 5 deletes `jimmy-diary-eu`, check it holds nothing that isn't in
+      `~/data/diary`
 
 ## Phase 4b: restic backups off GCS
 

@@ -1,7 +1,7 @@
-"""GCS storage for the news tapestry: one JSON blob per daily panel plus a manifest.
+"""Bunny storage for the news tapestry: one JSON file per daily panel plus a manifest.
 
-The website (a separate, GCP-hosted repo) reads these public objects directly by
-URL, so this layout *is* the website's contract:
+The website reads these public files directly by URL, under
+``https://files.jimbarrett.dev/``, so this layout *is* the website's contract:
 
     tapestry/index.json          -- manifest: geometry, the list of available
                                     dates, and any alternate renderings
@@ -15,8 +15,8 @@ URL, so this layout *is* the website's contract:
 
 Panels are stored per-day (a 1600x200 section), never as one growing stitched
 image -- the website reassembles a window of panels client-side using the
-geometry in the manifest. Objects are public-read, so no auth is needed to fetch
-them from the browser.
+geometry in the manifest. The files are public, so no auth is needed to fetch them
+from the browser.
 
 ``tapestry/panels/<date>.json`` is always the canonical tapestry: the site can
 render the whole thing without ever touching ``alt/``. Alternates are listed in
@@ -32,35 +32,40 @@ import logging
 import re
 from datetime import datetime, timezone
 
-from google.cloud import storage
-
 from tapestry.svg import OVERLAP, PANEL_HEIGHT, PANEL_WIDTH
+from util.bunny_storage import public_storage
 
 logger = logging.getLogger(__name__)
 
-PROJECT_ID = "personal-website-318015"
-BUCKET_NAME = "personal-website-318015-tapestry"
-INDEX_BLOB = "tapestry/index.json"
-PANEL_BLOB = "tapestry/panels/{date}.json"
-ALT_PANEL_BLOB = "tapestry/alt/{date}/{variant}.json"
+INDEX_FILE = "tapestry/index.json"
+PANEL_FILE = "tapestry/panels/{date}.json"
+ALT_PANEL_FILE = "tapestry/alt/{date}/{variant}.json"
 
 
-def _bucket():
-    return storage.Client(project=PROJECT_ID).bucket(BUCKET_NAME)
+def _read(path: str) -> dict | None:
+    data = public_storage().get(path)
+    return None if data is None else json.loads(data)
+
+
+def _read_existing(path: str) -> dict:
+    data = _read(path)
+    if data is None:
+        raise FileNotFoundError(path)
+    return data
+
+
+def _write(path: str, data: dict) -> None:
+    public_storage().put(path, json.dumps(data).encode())
 
 
 def read_index() -> dict | None:
     """Return the manifest, or ``None`` if the tapestry hasn't been seeded yet."""
-    blob = _bucket().blob(INDEX_BLOB)
-    if not blob.exists():
-        return None
-    return json.loads(blob.download_as_text())
+    return _read(INDEX_FILE)
 
 
 def read_panel(date: str) -> dict:
     """Return the stored panel dict (stories + svg) for ``date`` (YYYY-MM-DD)."""
-    blob = _bucket().blob(PANEL_BLOB.format(date=date))
-    return json.loads(blob.download_as_text())
+    return _read_existing(PANEL_FILE.format(date=date))
 
 
 def model_variant(model: str) -> str:
@@ -81,7 +86,7 @@ def panel_variant(model: str | None, prompt_template: str | None) -> str:
     archiving altogether because the model looked unchanged.
 
     Deterministic, so re-archiving the same day+model+prompt rewrites the same
-    object rather than piling up copies -- which is what keeps a re-run of
+    file rather than piling up copies -- which is what keeps a re-run of
     ``backfill`` idempotent.
     """
     slug = model_variant(model or "unknown")
@@ -91,8 +96,7 @@ def panel_variant(model: str | None, prompt_template: str | None) -> str:
 
 def read_alt_panel(date: str, variant: str) -> dict:
     """Return an alternate rendering of ``date``, as named in the manifest."""
-    blob = _bucket().blob(ALT_PANEL_BLOB.format(date=date, variant=variant))
-    return json.loads(blob.download_as_text())
+    return _read_existing(ALT_PANEL_FILE.format(date=date, variant=variant))
 
 
 def archive_panel(date: str) -> str | None:
@@ -103,14 +107,12 @@ def archive_panel(date: str) -> str | None:
     no canonical panel to archive. The alternate is registered in the manifest so
     the site can find it.
     """
-    blob = _bucket().blob(PANEL_BLOB.format(date=date))
-    if not blob.exists():
+    panel = _read(PANEL_FILE.format(date=date))
+    if panel is None:
         return None
 
-    panel = json.loads(blob.download_as_text())
     variant = panel_variant(panel.get("model"), panel.get("prompt_template"))
-    alt = _bucket().blob(ALT_PANEL_BLOB.format(date=date, variant=variant))
-    alt.upload_from_string(json.dumps(panel), content_type="application/json")
+    _write(ALT_PANEL_FILE.format(date=date, variant=variant), panel)
     _register_alt(date, variant)
     logger.info("Archived %s panel as alternate '%s'", date, variant)
     return variant
@@ -118,16 +120,14 @@ def archive_panel(date: str) -> str | None:
 
 def write_panel(panel: dict) -> None:
     """Upload one day's panel JSON, keyed by its ``date``."""
-    blob = _bucket().blob(PANEL_BLOB.format(date=panel["date"]))
-    blob.upload_from_string(json.dumps(panel), content_type="application/json")
+    _write(PANEL_FILE.format(date=panel["date"]), panel)
     logger.info("Uploaded tapestry panel for %s (%d bytes)", panel["date"], len(panel["svg"]))
 
 
 def _write_index(index: dict) -> None:
     """Stamp and upload the manifest."""
     index["updated_at"] = datetime.now(timezone.utc).isoformat()
-    blob = _bucket().blob(INDEX_BLOB)
-    blob.upload_from_string(json.dumps(index), content_type="application/json")
+    _write(INDEX_FILE, index)
 
 
 def _load_index_for_update() -> dict:

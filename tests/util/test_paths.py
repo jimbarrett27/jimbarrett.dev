@@ -25,7 +25,6 @@ def test_defaults_to_repo_root():
         (("content_screening.db",), REPO_ROOT / "content_screening.db"),
         (("flashcards.db",), REPO_ROOT / "flashcards.db"),
         (("dnd.db",), REPO_ROOT / "dnd.db"),
-        (("diary", "entries"), REPO_ROOT / "diary" / "entries"),
         (("memes", "recent_templates.json"), REPO_ROOT / "memes" / "recent_templates.json"),
     ],
 )
