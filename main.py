@@ -235,7 +235,7 @@ def build_minecraft_app() -> Application:
         # Daily paper feed scan → papers land in the triage queue; the bot only
         # messages if the scan looks broken.
         app.job_queue.run_daily(daily_paper_scan_task, time=stockholm_time(7, 30))
-        # Daily news-tapestry panel → generated + uploaded to GCS for the website.
+        # Daily news-tapestry panel → generated + uploaded to Bunny for the website.
         app.job_queue.run_daily(daily_tapestry_task, time=stockholm_time(9, 0))
         # Self-heal: also try on startup so a restart during the daily run (e.g.
         # an unattended-upgrade killing the bot mid-generation) doesn't skip the

@@ -1,4 +1,4 @@
-"""Unit tests for the pure parts of the tapestry storage layout (no GCS access)."""
+"""Unit tests for the pure parts of the tapestry storage layout (no storage access)."""
 
 from tapestry.storage import model_variant, panel_variant
 

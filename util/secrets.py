@@ -163,10 +163,6 @@ def get_minecraft_bot_key() -> str:
     return get_secret("TELEGRAM_MINECRAFT_BOT_KEY")
 
 
-def get_diary_bot_key() -> str:
-    return get_secret("TELEGRAM_DIARY_BOT_KEY")
-
-
 def get_memes_bot_key() -> str:
     return get_secret("TELEGRAM_MEMES_BOT_KEY")
 
@@ -257,6 +253,11 @@ def get_readeck_api_token() -> str:
 def get_intervals_api_key() -> str:
     """API key for intervals.icu (used as the *password*, with username ``API_KEY``)."""
     return get_secret("INTERVALS_ICU_API_KEY")
+
+
+def get_bunny_public_storage_password() -> str:
+    """Storage password of the zone behind files.jimbarrett.dev (read and write)."""
+    return get_secret("BUNNY_PUBLIC_STORAGE_PASSWORD")
 
 
 def get_openrouter_api_key() -> str:

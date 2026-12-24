@@ -3,7 +3,7 @@
 ``generate_next_panel`` is the shared core used by both the one-off bootstrap
 (:mod:`tapestry.bootstrap`) and the daily job below: it reads the previous panel
 so the new one continues the seam, fetches today's stories, generates the panel,
-and uploads it to GCS with the manifest.
+and uploads it to Bunny with the manifest.
 """
 
 import asyncio
@@ -47,7 +47,7 @@ def select_stories(exclude_links: set[str] = frozenset()) -> list[dict]:
 
 
 def generate_next_panel(day: str | None = None, model: str = DEFAULT_MODEL) -> str | None:
-    """Generate the next tapestry panel and store it in GCS.
+    """Generate the next tapestry panel and store it on Bunny.
 
     ``day`` defaults to today (YYYY-MM-DD). Returns the date written, or ``None``
     if a panel for that day already exists (so the job is safe to re-run). Stories

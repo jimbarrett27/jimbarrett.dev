@@ -5,8 +5,8 @@ import { environment } from '../../../environments/environment';
 import { TapestryIndex, TapestryPanel } from '../models/tapestry.interface';
 
 /**
- * Reads the news-tapestry panels straight from the public GCS bucket the
- * telegram_bot job writes to (cross-origin, no credentials). The bucket layout
+ * Reads the news-tapestry panels straight from the public Bunny storage the
+ * tapestry job writes to (cross-origin, no credentials). The storage layout
  * is the contract; see `tapestry.interface.ts`.
  */
 @Injectable({ providedIn: 'root' })
@@ -16,10 +16,9 @@ export class TapestryService {
 
   /** The manifest: geometry + the list of available panel dates.
    *
-   *  Cache-busted: the bucket serves objects with `Cache-Control: max-age=3600`,
-   *  but the manifest is rewritten daily (a new date is appended), so a cached
-   *  copy would hide new panels for up to an hour. A fresh URL each load also
-   *  sidesteps stale edge copies that predate the bucket's CORS config. */
+   *  Cache-busted: the manifest is rewritten daily (a new date is appended), so a
+   *  copy cached by the browser would hide the new panel. The CDN ignores the query
+   *  string and may still serve a copy a few minutes old. */
   getIndex(): Observable<TapestryIndex> {
     return this.http.get<TapestryIndex>(`${this.base}/index.json?t=${Date.now()}`);
   }

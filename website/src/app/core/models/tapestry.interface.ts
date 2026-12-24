@@ -1,5 +1,5 @@
 /**
- * Types mirroring the news-tapestry contract in the public GCS bucket
+ * Types mirroring the news-tapestry contract in the public Bunny storage
  * (written by the telegram_bot `tapestry` job). See that repo's
  * `tapestry/storage.py` for the authoritative layout.
  */
