@@ -70,9 +70,9 @@ Setup:
   public and a published copy could never be withdrawn. It lives at
   `/home/jim/data/secrets.yaml.age` and is backed up nightly with the rest of `~/data`.
   Recovery needs that file (from restic) and the age key (from the password manager)
-- [ ] **[Jim]** Confirm `/home/jim/data` is in `TIER1_PATHS` and not in `excludes.txt`
-      (`/etc/homebackup`, root-only), then after the next nightly run check that the file
-      is in the latest snapshot
+- [x] `/home/jim/data` is in the nightly backup: `TIER1_PATHS` has all of `/home/jim`, and
+      nothing in `excludes.txt` matches (checked 2026-12-24)
+- [ ] **[Jim]** After the next nightly run, check that the file is in the latest snapshot
 - [ ] **[Jim]** Save a copy of the encrypted file in the password manager too
 
 Code:
@@ -283,8 +283,8 @@ After phases 1–4 have run cleanly for about two weeks:
 ## Decisions still open
 
 - Restic destination (phase 4b)
-- Whether `/mnt/storage/data/gb_agent` (5.1 GB) is in the restic backup (check
-  `TIER1_PATHS` and `excludes.txt`; both are root-only)
+- Whether to keep `/mnt/storage/data/gb_agent` (5.1 GB, experiment retired) in the restic
+  backup. It is in it today: `TIER1_PATHS` has `/mnt/storage/data`, with no exclude for it
 
 Settled 2026-12-20: plain age instead of sops (dnf-packaged).
 Settled 2026-12-24: secrets file kept out of the repo (public mirror); DNS stays on Cloudflare; website moves first.
