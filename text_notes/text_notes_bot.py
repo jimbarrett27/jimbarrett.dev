@@ -8,7 +8,7 @@ import asyncio
 from telegram import Update
 from telegram.ext import ContextTypes, MessageHandler, filters
 
-from gcp_util.secrets import get_telegram_user_id
+from util.secrets import get_telegram_user_id
 from notes_routing import telegram as routing
 from text_notes import vault
 from util.logging_util import setup_logger

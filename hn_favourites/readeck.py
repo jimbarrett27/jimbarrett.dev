@@ -7,7 +7,7 @@ includes ``localhost:8085``, so talk to it by that name.
 
 import requests
 
-from gcp_util.secrets import get_readeck_api_token
+from util.secrets import get_readeck_api_token
 
 READECK_URL = "http://localhost:8085"
 LABEL = "hn-favourite"

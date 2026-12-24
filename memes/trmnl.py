@@ -17,7 +17,7 @@ import argparse
 import logging
 from datetime import date
 
-from gcp_util.secrets import get_trmnl_meme_webhook_url
+from util.secrets import get_trmnl_meme_webhook_url
 from memes import eink, storage
 from util import trmnl
 

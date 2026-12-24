@@ -4,6 +4,21 @@ Decisions and milestones for this repo, newest first. One `### entry` per decisi
 milestone under a `## YYYY-MM-DD` date header — capture the *why*, not just the *what*.
 Maintained via the `/devlog` skill. (Format mirrors `SignalAgents/RESEARCH_LOG.md`.)
 
+## 2026-12-24
+
+### Website on Bunny, secrets out of Secret Manager
+
+First steps of the move off GCP (`docs/gcp-exit-plan.md`). `jimbarrett.dev` is served from
+a Bunny storage zone and pull zone, uploaded by `website/build-scripts/deploy-bunny.mjs`.
+Until the Forgejo runner exists that is run by hand; merges still deploy only to App
+Engine, which is the rollback.
+
+- **DNS stays on Cloudflare**, not Bunny DNS: Caddy's certificates for every
+  `*.home.jimbarrett.dev` service come from its Cloudflare DNS challenge.
+- **Secrets are one `age`-encrypted file** in `~/data`, not in the repo as first planned.
+  The GitHub mirror is public, and a published ciphertext can't be withdrawn if the key
+  ever leaks.
+
 ## 2026-11-16
 
 ### gb_agent retired

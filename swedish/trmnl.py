@@ -15,7 +15,7 @@ Either form generates and stores today's words if they don't exist yet.
 import argparse
 import logging
 
-from gcp_util.secrets import get_trmnl_swedish_webhook_url
+from util.secrets import get_trmnl_swedish_webhook_url
 from util import trmnl
 
 logger = logging.getLogger(__name__)

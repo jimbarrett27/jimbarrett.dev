@@ -51,7 +51,7 @@ def _client():
     """
     from pyzotero import zotero
 
-    from gcp_util.secrets import get_zotero_api_key, get_zotero_user_id
+    from util.secrets import get_zotero_api_key, get_zotero_user_id
 
     return zotero.Zotero(get_zotero_user_id(), "user", get_zotero_api_key())
 

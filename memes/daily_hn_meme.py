@@ -10,7 +10,7 @@ from pathlib import Path
 import requests
 from telegram.ext import ContextTypes
 
-from gcp_util.secrets import get_telegram_user_id
+from util.secrets import get_telegram_user_id
 from memes.generator import generate_meme
 from util.paths import data_path
 

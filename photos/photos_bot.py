@@ -1,7 +1,7 @@
 from telegram import Update
 from telegram.ext import CommandHandler, ContextTypes, MessageHandler, filters
 
-from gcp_util.secrets import get_telegram_user_id, get_photos_allowed_user_ids
+from util.secrets import get_telegram_user_id, get_photos_allowed_user_ids
 from photos.email_sender import send_photo_email
 from util.logging_util import setup_logger
 

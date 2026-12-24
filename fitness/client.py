@@ -22,7 +22,7 @@ from datetime import date, timedelta
 
 import requests
 
-from gcp_util.secrets import get_intervals_api_key
+from util.secrets import get_intervals_api_key
 
 logger = logging.getLogger(__name__)
 

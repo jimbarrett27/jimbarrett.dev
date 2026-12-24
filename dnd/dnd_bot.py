@@ -20,7 +20,7 @@ from dnd.game_manager import (
 )
 from dnd.models import GAME_LOBBY, GAME_ACTIVE
 from dnd import database as db
-from gcp_util.secrets import get_telegram_user_id, get_dnd_allowed_chat_ids
+from util.secrets import get_telegram_user_id, get_dnd_allowed_chat_ids
 from util.logging_util import setup_logger
 
 logger = setup_logger(__name__)

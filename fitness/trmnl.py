@@ -18,9 +18,7 @@ Push one manually::
 import argparse
 import logging
 
-from google.api_core.exceptions import NotFound
-
-from gcp_util.secrets import get_trmnl_fitness_webhook_url, get_trmnl_power_webhook_url
+from util.secrets import SecretNotFound, get_trmnl_fitness_webhook_url, get_trmnl_power_webhook_url
 from util import trmnl
 
 logger = logging.getLogger(__name__)
@@ -35,7 +33,7 @@ def push_power(panel) -> bool:
     """Send the power curve to its plugin, skipping if it isn't set up yet."""
     try:
         webhook = get_trmnl_power_webhook_url()
-    except NotFound:
+    except SecretNotFound:
         logger.warning("no TRMNL_POWER_WEBHOOK_URL secret yet; skipping the power panel")
         return True
     return trmnl.push(webhook, panel.as_merge_variables())
