@@ -190,16 +190,16 @@ Bunny setup:
 - [x] **[Jim]** Storage zone `jimbarrett-public` with a pull zone. Public URLs use a hostname
       we own, **`files.jimbarrett.dev`**, so they never change again, even if storage
       moves later. Layout: `tapestry/…`, `memes/…`
-- [ ] **[Jim]** In Cloudflare, add a `files` CNAME to `jimbarrett-public.b-cdn.net`,
+- [x] **[Jim]** In Cloudflare, add a `files` CNAME to `jimbarrett-public.b-cdn.net`,
       **DNS only**. Then add the hostname to the pull zone, issue its certificate and turn
       on Force SSL
-- [ ] **[Jim]** That pull zone's caching: edge and browser cache times both 5 minutes.
+- [x] **[Jim]** That pull zone's caching: edge and browser cache times both 5 minutes.
       `index.json` is overwritten in place daily, and panels on redraws. A short cache time
       means the server needs no purge key
-- [ ] **[Jim]** Edge rule **Set Response Header** `Access-Control-Allow-Origin: *` on trigger
+- [x] **[Jim]** Edge rule **Set Response Header** `Access-Control-Allow-Origin: *` on trigger
       path `*/tapestry/*`. Not just `https://jimbarrett.dev`: that would break the page on
       `www` and on the dev server. The files are public anyway
-- [ ] **[Jim]** Add the storage password to the secrets file as `BUNNY_PUBLIC_STORAGE_PASSWORD`
+- [x] **[Jim]** Add the storage password to the secrets file as `BUNNY_PUBLIC_STORAGE_PASSWORD`
 
 Code:
 - [x] **[Claude]** `util/bunny_storage.py`: a small client for the HTTP storage API (not the
@@ -212,7 +212,7 @@ Code:
       Bunny and merges the manifests, so it can be run again at any time
 
 Cutover (the merge deploys the site at once, the bots only with `deploy/deploy.sh`):
-- [ ] Run the copy script **before** merging, and check the tapestry page against Bunny
+- [x] Run the copy script **before** merging, and check the tapestry page against Bunny
 - [ ] **[Jim]** Merge, away from 09:00–10:00 when the tapestry and meme jobs run, then run
       `deploy/deploy.sh` right away
 - [ ] Run the copy script again to catch anything written to GCS in between
