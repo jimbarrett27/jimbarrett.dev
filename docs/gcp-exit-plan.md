@@ -234,19 +234,17 @@ this repo, so it's all **[Jim]** (or Claude with sudo, on request).
 - [x] Destination: **Bunny**, through its S3 API (decided 2026-12-24). It is in public
       preview, but documents every operation restic uses, and it avoids another provider.
       About $0.76/month for 38 GB in two regions, within the $1 account minimum
-- [ ] **[Jim]** Storage zone `jimbarrett-backups`: **S3 Compatibility on** (it can't be added
+- [x] **[Jim]** Storage zone `jimbarrett-backups`: **S3 Compatibility on** (it can't be added
       later), Standard, main region Frankfurt, replicated to Stockholm. No pull zone. The
       second region matters: Bunny only promises its high durability with one, and a
       region can't be removed once added
-- [ ] Trial with a throwaway repo and password: init, backup, a second backup, `forget
+- [x] Trial (passed 2026-12-24) with a throwaway repo and password: init, backup, a second backup, `forget
       --prune`, `check --read-data`, restore and compare. Only then switch
 - [ ] **[Jim]** Make sure the restic repo password (`/etc/homebackup/restic.env`) is in the
       password manager. Without it the backup can't be restored
-- [ ] **[Jim]** `restic init` the new repo, then copy the history across with
-      `restic copy --from-repo …`, or just start fresh and keep the GCS repo until its
-      retention window has passed
-- [ ] **[Jim]** Switch `restic.env` and `rclone.conf`, run the unit by hand, and run
-      `restic check` plus a test restore of one file
+- [ ] **[Jim]** `sudo ~/homebackup-to-bunny.sh copy`, then `verify`, then `switch` (on
+      jim-server; `undo` goes back). It copies the whole history and keeps the password
+- [ ] **[Jim]** `sudo systemctl start homebackup-tier1`, then `verify` again
 - [ ] **[Jim]** Keep the GCS repo read-only for the retention period, then delete it
 
 ## Phase 5: GCP teardown
