@@ -8,7 +8,7 @@ All paths and commands below are relative to `website/`.
 
 ## What this is
 
-Personal website (jimbarrett.dev) — an Angular 21 single-page app deployed as static files to **Google App Engine**. Standalone-component architecture (no NgModules), all routes lazy-loaded. Most of the site is content-driven (home, publications, blog). The workspace also holds a second, separate application, `triage`, which is **not** part of jimbarrett.dev (see below).
+Personal website (jimbarrett.dev) — an Angular 21 single-page app deployed as static files to **Bunny**. Standalone-component architecture (no NgModules), all routes lazy-loaded. Most of the site is content-driven (home, publications, blog). The workspace also holds a second, separate application, `triage`, which is **not** part of jimbarrett.dev (see below).
 
 ## Commands
 
@@ -56,15 +56,17 @@ Unlike the blog JSON, this output is **gitignored**; it is wholly derived and re
 
 A second application in this workspace, sharing `node_modules`, lint config and Angular version with the site but nothing else: its own `main.ts`, `index.html`, `styles.css` (a slice of the site's tokens and reset) and routes, with the queue at `/`. It reuses only the Comic Shanns font from `src/assets/fonts` and `public/favicon.ico`.
 
-- **Not deployed to App Engine.** It is served on the tailnet at `https://triage.home.jimbarrett.dev` by the home server's Caddy, which serves the static build and proxies `/api/*` to the FastAPI backend on `127.0.0.1:8077`. Same origin, no CORS, no auth: Caddy only answers that host for Tailscale addresses.
+- **Not deployed with the site.** It is served on the tailnet at `https://triage.home.jimbarrett.dev` by the home server's Caddy, which serves the static build and proxies `/api/*` to the FastAPI backend on `127.0.0.1:8077`. Same origin, no CORS, no auth: Caddy only answers that host for Tailscale addresses.
 - **Build/deploy:** `deploy/deploy.sh` at the repo root runs `ng build triage` in the deploy checkout and syncs `dist/triage/browser/` into `/home/jim/data/triage-web`, which Caddy bind-mounts. See `deploy/README.md`.
 - **Dev:** `npm run start:triage`; the API base is the relative `/api/triage` and `proxy.conf.json` forwards `/api` to the local backend.
 - Writes pass data as query params with an empty body; that's the shape the backend endpoints take. Keep reads of API fields defensive (optional chaining): backend and frontend deploy separately and can briefly skew.
 
 ## Deploy
 
-Deployment is GCP **Cloud Build → App Engine** (`app.yaml` serves `dist/website/browser` statically with SPA fallback to `index.html`).
-- `infrastructure/deploy.yml` — `npm ci` → `npm run build` → `gcloud app deploy`, triggered on merge to `main`.
-- `infrastructure/pull_requests.yml` — `npm ci` → `npm run lint` → `npm run build` on PRs.
+**Forgejo Actions → Bunny.** The workflows are in `.forgejo/workflows/` at the repo root:
+- `deploy-site.yml`: `npm ci` → lint → build → `build-scripts/deploy-bunny.mjs`, on merge to `main`. The script uploads `dist/website/browser` to a Bunny storage zone and purges the CDN cache. Bunny serves `index.html` for unknown paths without a file extension (the SPA fallback).
+- `pr.yml`: `npm ci` → lint → build on PRs.
 
-So: **push site changes to a branch, merge to main to trigger the deploy.** A change is only live on jimbarrett.dev after that build completes. (The triage app is not part of this pipeline.)
+So: **push site changes to a branch, merge to main to trigger the deploy.** A change is only live on jimbarrett.dev after that run completes. (The triage app is not part of this pipeline.)
+
+`app.yaml` and `infrastructure/` are the old App Engine deploy, kept as the rollback until App Engine is switched off (`docs/gcp-exit-plan.md`).

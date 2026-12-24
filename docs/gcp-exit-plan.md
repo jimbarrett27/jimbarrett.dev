@@ -112,18 +112,13 @@ From now on, add or change a secret with `uv run python -m util.secrets edit`, t
 
 ## Phase 2: CI on jim-server (Forgejo Actions)
 
-- [ ] **[Jim]** Make sure Actions is enabled on the Forgejo instance and on this repo
-      (repo Settings → Units → Actions)
-- [ ] **[Jim]** Install `forgejo-runner` on jim-server:
-  - Run it as its **own user** (not `jim`) under systemd, with the podman socket as the
-    container backend. Jobs run in containers, never on the host
-  - Register it **at repo level** with a label like `docker:docker://node:24`
-  - Only Jim pushes here. Don't enable runs for fork PRs: they would run outside code
-    on the home server
-- [ ] **[Claude]** `.forgejo/workflows/pr.yml`, two jobs:
-  - `website`: `npm ci`, `npm run lint`, `npm run build` (replaces `pull_requests.yml`)
-  - `python`: `uv sync`, `uv run pytest`. The Python side has no CI today. Tests that
-    need age or network skip themselves
+- [x] Actions is enabled, and a runner was already set up: `~/docker/forgejo-runner` on
+      jim-server, runner 13 with its own Docker-in-Docker, so jobs can't reach the host's
+      Docker. Labels `docker` and `ubuntu-latest` (found 2026-12-24)
+- Only Jim pushes here. Don't approve runs for fork PRs: they would run outside code on
+  the home server
+- [x] **[Claude]** `.forgejo/workflows/pr.yml`, two jobs: `website` (install, lint, build;
+      replaces `pull_requests.yml`) and `python` (`uv sync`, `pytest`, with `age` installed)
 - [ ] **[Jim]** Open a test PR and see the checks run in Forgejo
 
 The deploy workflow comes in phase 3, because it deploys to Bunny rather than App Engine.
@@ -147,7 +142,7 @@ Bunny setup:
       and `css` (all have a content hash in their name)
 - [x] **[Jim]** Pull zone's general browser cache time: 3 minutes (the default was 30 days,
       `index.html` included, and a purge never reaches a visitor's browser)
-- [ ] **[Jim]** For CI, later: Forgejo repo Actions secrets: `BUNNY_SITE_STORAGE_PASSWORD` and
+- [x] Forgejo repo Actions secrets: `BUNNY_SITE_STORAGE_PASSWORD` and
       `BUNNY_PURGE_KEY`. Variables: `BUNNY_SITE_ZONE`,
       `BUNNY_SITE_STORAGE_HOST`, `BUNNY_SITE_PULLZONE_ID`
 
@@ -159,7 +154,7 @@ Code:
   - **Doesn't delete old files.** Hashed bundles from the previous build stay, so a
     visitor still holding the old `index.html` can load its lazy chunks. Prune stale
     bundles every so often by hand, or later in the script
-- [ ] **[Claude]** After phase 2, `.forgejo/workflows/deploy-site.yml`:
+- [x] **[Claude]** `.forgejo/workflows/deploy-site.yml`:
   - Runs on push to `main` with `paths:` `website/**`, `advent_of_code/**`,
     `project_euler/**`. The puzzles filter now lives in the repo instead of the GCP console
   - Steps: `npm ci`, `npm run build`, deploy script

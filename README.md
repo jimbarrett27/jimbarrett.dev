@@ -2,7 +2,7 @@
 
 Personal monorepo — hobby automation and the site that fronts some of it.
 
-- **`website/`** — [jimbarrett.dev](https://jimbarrett.dev), an Angular SPA on Google App Engine.
+- **`website/`** — [jimbarrett.dev](https://jimbarrett.dev), an Angular SPA served by Bunny.
 - **Everything else** — a Python project (`uv`) of Telegram bots and daily jobs:
   paper triage, the news tapestry, content screening, memes, D&D tooling, and assorted others.
 

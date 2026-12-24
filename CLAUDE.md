@@ -35,7 +35,7 @@ about which file they mean.
 
 ## Website (`website/`)
 
-Angular 21 SPA deployed to Google App Engine. See `website/CLAUDE.md` for the full
+Angular 21 SPA served by Bunny (storage zone + CDN). See `website/CLAUDE.md` for the full
 picture — content pipeline, routing, deploy. Node is managed via nvm, so npm/ng are
 only on PATH in an nvm-activated shell.
 
@@ -52,10 +52,13 @@ land in one commit. Keep frontend reads of API fields defensive.
 
 - **triage** is deployed by hand on the home server with `deploy/deploy.sh`: it restarts
   the systemd backend and rebuilds the static UI that Caddy serves on the tailnet.
-- **tapestry**'s page ships with the site: Cloud Build → App Engine on merge to main.
+- **tapestry**'s page ships with the site: Forgejo Actions → Bunny on merge to main.
 
 ## Builds
 
-Cloud Build triggers are path-filtered to `website/**`, and the build steps `dir:` into
-`website/`. A change to the Python side does not deploy the site, with one exception: the puzzles page is built from `advent_of_code/` and `project_euler/`, so those paths need adding to the trigger's included files (that filter is configured in GCP, not in the repo). A change to `website/projects/triage/`
-does trigger a site build, but the triage app isn't part of it.
+CI is Forgejo Actions (`.forgejo/workflows/`), on a runner on the home server. `pr.yml`
+lints and builds the website and runs the Python tests on every pull request.
+`deploy-site.yml` deploys the site on a merge to main that touches `website/**`,
+`advent_of_code/**` or `project_euler/**` (the puzzles page is built from the last two).
+A change to `website/projects/triage/` does trigger a site deploy, but the triage app
+isn't part of it. Merging never deploys the Python side.
