@@ -38,7 +38,6 @@ phase 5, except the App Engine versions in phase 3.
   - [x] DNS is on **Cloudflare**, with the apex and `www` proxied through it (checked
         2026-12-24). No DNSSEC DS record and no CAA records. The domain also has MX and
         SPF records for Namecheap email forwarding (`eforward*.registrar-servers.com`)
-  - [ ] Export the full Cloudflare zone file; public lookups can't list every record
   - [x] Caddy on jim-server gets its certificates by a **Cloudflare DNS challenge**
         (`acme_dns cloudflare`, custom image `caddy-cloudflare`), for `home.jimbarrett.dev`
         and `*.home.jimbarrett.dev`: every home service, Forgejo included, not just triage
@@ -60,7 +59,7 @@ shows the whole file changed rather than which secret. That's fine for one edito
 ~20 secrets.
 
 Setup:
-- [ ] **[Jim]** `sudo dnf install age` on the laptop and on jim-server
+- [ ] **[Jim]** `sudo dnf install age` on the laptop (done on jim-server 2026-12-24)
 - [ ] **[Jim]** `age-keygen -o ~/.config/age/keys.txt` on the laptop (mode 600). Save the
       whole file in the password manager. Copy it to the same path on jim-server, mode
       600, owned by `jim` (the bots run as `jim`). `JIMBARRETT_AGE_KEY` overrides the path
@@ -163,7 +162,7 @@ Code:
 Until the workflow exists, every site change has to be deployed by hand after cutover;
 Cloud Build keeps deploying to App Engine only.
 
-Site cutover, with DNS still on Cloudflare:
+Site cutover:
 - [ ] **[Jim]** Add `jimbarrett.dev` and `www.jimbarrett.dev` as pull zone hostnames
 - [ ] **[Jim]** Issue their certificates **before** switching, with Bunny's seamless migration
       (a TXT record proves ownership). `.dev` is HTTPS-only, so a gap would be an outage
@@ -171,16 +170,9 @@ Site cutover, with DNS still on Cloudflare:
       `*.b-cdn.net` hostname, **DNS only** (grey cloud). Cloudflare flattens the apex one.
       Keep the old values: putting them back is the rollback
 
-Moving DNS to **Bunny DNS** (decided), as a separate step once the site has settled:
-- [ ] **[Jim]** A day ahead, lower the TTLs on the records at Cloudflare. The nameserver
-      delegation's own TTL is set by the `.dev` registry and can't be lowered
-- [ ] **[Jim]** Import the Cloudflare zone file into Bunny DNS and compare every record,
-      including MX, SPF and `triage.home`. Replace the apex and `www` with pull zone records
-- [ ] Rebuild the Caddy image with the Bunny DNS plugin and switch `acme_dns` and its token
-      at the same time as the nameservers. Existing certificates keep working meanwhile,
-      but renewals fail for every home service until this is done
-- [ ] **[Jim]** Check DNSSEC is still off, then set the registrar's nameservers to
-      `coco.bunny.net` / `kiki.bunny.net`. Leave the Cloudflare zone up for a few days
+DNS stays on **Cloudflare** (decided 2026-12-24, replacing the earlier choice of Bunny DNS).
+Cloudflare flattens the apex CNAME, and staying avoids moving Caddy's DNS challenge and the
+email forwarding records. Leave the nameservers and every other record alone.
 
 Afterwards:
 - [ ] **[Jim]** After a week: in App Engine Settings, **disable the application**. App
@@ -195,6 +187,8 @@ Bunny setup:
 - [ ] **[Jim]** Storage zone `jimbarrett-public` with pull zone hostname
       **`files.jimbarrett.dev`**. A hostname we own means public URLs never
       change again, even if storage moves later. Layout: `tapestry/…`, `memes/…`
+- [ ] **[Jim]** In Cloudflare, add a `files` CNAME to that pull zone's `*.b-cdn.net` hostname,
+      **DNS only**, then issue its certificate in Bunny
 - [ ] **[Jim]** Edge rules on that pull zone:
   - **Set Response Header** `Access-Control-Allow-Origin: https://jimbarrett.dev` on
     trigger path `*/tapestry/*`. Bunny has no CORS toggle; this replaces the GCS CORS rule
@@ -285,5 +279,6 @@ After phases 1–4 have run cleanly for about two weeks:
   `TIER1_PATHS` and `excludes.txt`; both are root-only)
 
 Settled 2026-12-20: plain age instead of sops (dnf-packaged).
-Settled 2026-12-12: secrets file committed; Bunny DNS; `files.jimbarrett.dev`; Python
+Settled 2026-12-24: DNS stays on Cloudflare; website moves first.
+Settled 2026-12-12: secrets file committed; `files.jimbarrett.dev`; Python
 tests in CI; storage region by proximity (no price difference).
