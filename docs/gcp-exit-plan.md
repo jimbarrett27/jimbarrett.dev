@@ -218,9 +218,11 @@ Cutover (the merge deploys the site at once, the bots only with `deploy/deploy.s
 - [x] Run the copy script again to catch anything written to GCS in between
 - [ ] Check the next day: the tapestry page shows the new panel, and the TRMNL meme renders
       (once its webhook URL has been replaced)
-- [ ] **[Jim]** `homebackup-tier1` mirrors the GCS-only buckets into restic
-      (`GCS_MIRROR_BUCKETS` in `/etc/homebackup/config.env`, via rclone). Point that at
-      Bunny, or drop it if the tapestry isn't worth backing up
+- [ ] `homebackup-tier1` still mirrors the old GCS buckets into the backup
+      (`GCS_MIRROR_BUCKETS` in `/etc/homebackup/config.env`), so **new tapestry panels are
+      not backed up**. Mirror `jimbarrett-public` instead. rclone can't read it over S3,
+      because the zone was made without S3 support. The GCS mirror must be gone before
+      phase 5 deletes the buckets, or the nightly job will report failures
 - [ ] Before phase 5 deletes `jimmy-diary-eu`, check it holds nothing that isn't in
       `~/data/diary`
 
@@ -242,9 +244,10 @@ this repo, so it's all **[Jim]** (or Claude with sudo, on request).
       --prune`, `check --read-data`, restore and compare. Only then switch
 - [ ] **[Jim]** Make sure the restic repo password (`/etc/homebackup/restic.env`) is in the
       password manager. Without it the backup can't be restored
-- [ ] **[Jim]** `sudo ~/homebackup-to-bunny.sh copy`, then `verify`, then `switch` (on
+- [x] **[Jim]** `sudo ~/homebackup-to-bunny.sh copy`, then `verify`, then `switch` (on
       jim-server; `undo` goes back). It copies the whole history and keeps the password
-- [ ] **[Jim]** `sudo systemctl start homebackup-tier1`, then `verify` again
+- [x] **[Jim]** `sudo systemctl start homebackup-tier1`, then `verify` again (done 2026-12-24:
+      35.9 GiB and 12 snapshots on Bunny, nightly job succeeds)
 - [ ] **[Jim]** Keep the GCS repo read-only for the retention period, then delete it
 
 ## Phase 5: GCP teardown
