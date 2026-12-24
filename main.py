@@ -27,6 +27,7 @@ from minecraft.react_to_logs import react_to_logs as react_to_minecraft_logs
 from minecraft.healthcheck import run_healthcheck, run_on_demand_check, run_daily_summary
 from content_screening.scanner import run_full_scan
 from tapestry.daily import daily_tapestry_task
+from util.bunny_mirror import bunny_mirror_task
 from fitness.daily import REFRESH_INTERVAL_SECONDS, fitness_panel_task
 from fitness import daily as fitness_panels
 from swedish import daily as swedish_panel
@@ -241,6 +242,11 @@ def build_minecraft_app() -> Application:
         # an unattended-upgrade killing the bot mid-generation) doesn't skip the
         # day. generate_next_panel is idempotent — a no-op if today already exists.
         app.job_queue.run_once(daily_tapestry_task, when=60)
+        # Copy the tapestry and memes from Bunny into the data directory, in time for
+        # the server's nightly backup at about 03:30. Also on startup, in case a restart
+        # skipped it; it only downloads what changed.
+        app.job_queue.run_daily(bunny_mirror_task, time=stockholm_time(3, 0))
+        app.job_queue.run_once(bunny_mirror_task, when=150)
         # TRMNL fitness panel → refreshed on a fixed interval so the device
         # always finds current data, whenever the watch happens to sync.
         app.job_queue.run_repeating(

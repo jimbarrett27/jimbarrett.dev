@@ -13,7 +13,7 @@ server work that only Jim can do. **[Claude]** marks code changes on this branch
 | GCS `personal-website-318015-tapestry` (public, CORS) | Bunny public zone | `tapestry/storage.py`, site's tapestry page |
 | GCS `personal-website-318015-trmnl` (public) | Bunny public zone | `memes/storage.py` |
 | GCS `jimmy-diary-eu` (private backups) | None: the diary bot is retired, its entries stay in `~/data/diary` | nothing |
-| GCS `homelab-restic-e9f5da` (restic repo, ~38 GB, Standard, us-central1) | Open: see phase 4b | `homebackup-tier1` on jim-server (not in this repo) |
+| GCS `homelab-restic-e9f5da` (restic repo, ~38 GB, Standard, us-central1) | Bunny private zone with S3 (no pull zone): see phase 4b | `homebackup-tier1` on jim-server (not in this repo) |
 | GCS `*.appspot.com`, `staging.*.appspot.com`, `*-cloudbuild-logs` | Deleted with App Engine / Cloud Build | nothing after phases 2–3 |
 
 **What stays on Google:** the GCP project `personal-website-318015` itself, which holds
@@ -213,14 +213,17 @@ Code:
 
 Cutover (the merge deploys the site at once, the bots only with `deploy/deploy.sh`):
 - [x] Run the copy script **before** merging, and check the tapestry page against Bunny
-- [ ] **[Jim]** Merge, away from 09:00–10:00 when the tapestry and meme jobs run, then run
+- [x] **[Jim]** Merge, away from 09:00–10:00 when the tapestry and meme jobs run, then run
       `deploy/deploy.sh` right away
-- [ ] Run the copy script again to catch anything written to GCS in between
+- [x] Run the copy script again to catch anything written to GCS in between
 - [ ] Check the next day: the tapestry page shows the new panel, and the TRMNL meme renders
       (once its webhook URL has been replaced)
-- [ ] **[Jim]** `homebackup-tier1` mirrors the GCS-only buckets into restic
-      (`GCS_MIRROR_BUCKETS` in `/etc/homebackup/config.env`, via rclone). Point that at
-      Bunny, or drop it if the tapestry isn't worth backing up
+- [x] **[Claude]** Back up the public zone: `util/bunny_mirror.py` copies new files to
+      `~/data/bunny_mirror` at 03:00, run by the bots, and the nightly restic job picks
+      them up from there
+- [ ] **[Jim]** Once a night has shown that working, set `GCS_MIRROR_BUCKETS=()` in
+      `/etc/homebackup/config.env`. This must happen before phase 5 deletes the buckets,
+      or the nightly job will report failures
 - [ ] Before phase 5 deletes `jimmy-diary-eu`, check it holds nothing that isn't in
       `~/data/diary`
 
@@ -231,20 +234,21 @@ with restic to `gs://homelab-restic-e9f5da`: about 38 GB, Standard class, us-cen
 That's the server's offsite backup, so it's the step to get most right. It lives outside
 this repo, so it's all **[Jim]** (or Claude with sudo, on request).
 
-- [ ] **[Jim]** Choose a destination. restic needs a backend it speaks (S3, SFTP, its own
-      REST server, or rclone):
-  - Bunny Storage: about $0.38/month for 38 GB. Only reachable from restic through the
-    S3 API, which is in public preview and only on new zones
-  - Backblaze B2 (S3, GA): about $6/TB/month
-  - Hetzner Storage Box (SFTP/restic REST): about €4/month flat for 1 TB
-  - It's also worth having the offsite backup somewhere other than where the site lives
+- [x] Destination: **Bunny**, through its S3 API (decided 2026-12-24). It is in public
+      preview, but documents every operation restic uses, and it avoids another provider.
+      About $0.76/month for 38 GB in two regions, within the $1 account minimum
+- [x] **[Jim]** Storage zone `jimbarrett-backups`: **S3 Compatibility on** (it can't be added
+      later), Standard, main region Frankfurt, replicated to Stockholm. No pull zone. The
+      second region matters: Bunny only promises its high durability with one, and a
+      region can't be removed once added
+- [x] Trial (passed 2026-12-24) with a throwaway repo and password: init, backup, a second backup, `forget
+      --prune`, `check --read-data`, restore and compare. Only then switch
 - [ ] **[Jim]** Make sure the restic repo password (`/etc/homebackup/restic.env`) is in the
       password manager. Without it the backup can't be restored
-- [ ] **[Jim]** `restic init` the new repo, then copy the history across with
-      `restic copy --from-repo …`, or just start fresh and keep the GCS repo until its
-      retention window has passed
-- [ ] **[Jim]** Switch `restic.env` and `rclone.conf`, run the unit by hand, and run
-      `restic check` plus a test restore of one file
+- [x] **[Jim]** `sudo ~/homebackup-to-bunny.sh copy`, then `verify`, then `switch` (on
+      jim-server; `undo` goes back). It copies the whole history and keeps the password
+- [x] **[Jim]** `sudo systemctl start homebackup-tier1`, then `verify` again (done 2026-12-24:
+      35.9 GiB and 12 snapshots on Bunny, nightly job succeeds)
 - [ ] **[Jim]** Keep the GCS repo read-only for the retention period, then delete it
 
 ## Phase 5: GCP teardown
@@ -269,11 +273,10 @@ After phases 1–4 have run cleanly for about two weeks:
 
 ## Decisions still open
 
-- Restic destination (phase 4b)
 - Whether to keep `/mnt/storage/data/gb_agent` (5.1 GB, experiment retired) in the restic
   backup. It is in it today: `TIER1_PATHS` has `/mnt/storage/data`, with no exclude for it
 
 Settled 2026-12-20: plain age instead of sops (dnf-packaged).
-Settled 2026-12-24: secrets file kept out of the repo (public mirror); DNS stays on Cloudflare; website moves first.
+Settled 2026-12-24: restic backups go to Bunny over S3; secrets file kept out of the repo (public mirror); DNS stays on Cloudflare; website moves first.
 Settled 2026-12-12: `files.jimbarrett.dev`; Python
 tests in CI; storage region by proximity (no price difference).

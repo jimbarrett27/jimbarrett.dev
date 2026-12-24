@@ -38,6 +38,17 @@ class FakeBunny:
             assert headers["Checksum"] == hashlib.sha256(data).hexdigest().upper()
             self.files[path] = data
             response.status_code = 201
+        elif path == "" or path.endswith("/"):
+            children = sorted({name.removeprefix(path).partition("/")[::2] for name in self.files
+                               if name.startswith(path)})
+            entries = {}
+            for child, rest in children:
+                entries[child] = {
+                    "ObjectName": child,
+                    "IsDirectory": bool(rest),
+                    "Checksum": None if rest else hashlib.sha256(self.files[path + child]).hexdigest().upper(),
+                }
+            response.status_code, response._content = 200, json.dumps(list(entries.values())).encode()
         elif path in self.files:
             response.status_code, response._content = 200, self.files[path]
         else:
@@ -59,6 +70,12 @@ def test_round_trip_and_missing_file(bunny):
     store.put("a/b.json", b"data")
     assert store.get("a/b.json") == b"data"
     assert store.get("a/other.json") is None
+
+
+def test_list_files_walks_folders(bunny):
+    bunny.files = {"top.txt": b"1", "a/x.json": b"2", "a/b/y.json": b"3", "a/b/z.json": b"4"}
+    expected = {name: hashlib.sha256(data).hexdigest().upper() for name, data in bunny.files.items()}
+    assert bunny_storage.public_storage().list_files() == expected
 
 
 def test_temporary_failures_are_retried(bunny):
