@@ -4,6 +4,15 @@ Decisions and milestones for this repo, newest first. One `### entry` per decisi
 milestone under a `## YYYY-MM-DD` date header — capture the *why*, not just the *what*.
 Maintained via the `/devlog` skill. (Format mirrors `SignalAgents/RESEARCH_LOG.md`.)
 
+## 2026-12-29
+
+### Meme TRMNL panel retired
+
+The meme plugin is gone from the TRMNL, so its code goes too: the e-ink dithering, the
+daily public upload to Bunny, the push, the Liquid template and the preview. The daily
+meme still goes to Telegram. Memes already uploaded stay on Bunny and in the backup
+mirror. `util/panel_preview.py` stays, since the other panels use it.
+
 ## 2026-12-24
 
 ### Website on Bunny, secrets out of Secret Manager
