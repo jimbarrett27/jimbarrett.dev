@@ -1,7 +1,7 @@
 """Pushes triaged ``kept`` papers into the personal Zotero library (build step 7).
 
 A ``kept`` decision (and legacy ``deep``) pushes to Zotero. The client and API
-key are resolved lazily so neither ``pyzotero`` nor GCP creds are needed for
+key are resolved lazily so neither ``pyzotero`` nor the secrets file is needed for
 local/dev runs that leave Zotero unconfigured. Idempotency (skip if a
 ``zotero_key`` already exists) is the caller's responsibility — see
 ``routing.py`` — so the step-8 retry loop is safe to run repeatedly.
@@ -45,9 +45,9 @@ def _creators(authors: list[str] | None) -> list[dict]:
 def _client():
     """Build (and cache) the pyzotero client for the personal library.
 
-    Both the user ID and the API key come from GCP Secret Manager
+    Both the user ID and the API key come from the secrets file
     (ZOTERO_USER_ID / ZOTERO_API_KEY). Imports are deferred so the dependency
-    and GCP creds are only required when Zotero is actually configured.
+    and the secrets are only required when Zotero is actually configured.
     """
     from pyzotero import zotero
 

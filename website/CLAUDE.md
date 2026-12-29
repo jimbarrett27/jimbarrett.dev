@@ -68,5 +68,3 @@ A second application in this workspace, sharing `node_modules`, lint config and 
 - `pr.yml`: `npm ci` → lint → build on PRs.
 
 So: **push site changes to a branch, merge to main to trigger the deploy.** A change is only live on jimbarrett.dev after that run completes. (The triage app is not part of this pipeline.)
-
-`app.yaml` and `infrastructure/` are the old App Engine deploy, kept as the rollback until App Engine is switched off (`docs/gcp-exit-plan.md`).

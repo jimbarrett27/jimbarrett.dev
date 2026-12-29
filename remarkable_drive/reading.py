@@ -31,7 +31,7 @@ import fitz
 
 from content_screening.db_engine import get_session
 from content_screening.orm_models import ArticleORM
-from gcp_util import drive
+from util import drive
 from handwritten_notes import transcribe
 from llm.llm_util import get_vision_response
 from remarkable_drive import annotations as ann

@@ -10,10 +10,14 @@ The token carries the full ``drive`` scope so the server can read files it didn'
 create (papers added by hand, exports written by the tablet), not just its own.
 Callers keep to the folders they're meant for.
 
-Regenerating the token (only if it's revoked, or unused for ~6 months):
+**Currently unused.** The OAuth client belonged to the GCP project
+``personal-website-318015``, which is being deleted (``docs/gcp-exit-plan.md``), so
+the reMarkable sync over Drive is switched off: ``TRIAGE_DRIVE_ENABLED=false`` in
+``triage/deploy/triage.env``, and no ``remarkable_drive.poll`` job in ``main.py``.
 
-1. In GCP project ``personal-website-318015`` → Google Auth Platform → Clients,
-   download the "home-server-drive" Desktop client JSON. The app must be
+To bring it back, with an OAuth client in any other project:
+
+1. Enable the Drive API there, and create a Desktop OAuth client. The app must be
    "In production" (Audience), or the token expires after 7 days.
 2. Run google-auth-oauthlib's ``InstalledAppFlow.from_client_secrets_file(path,
    SCOPES).run_local_server(open_browser=False, access_type="offline",
@@ -21,12 +25,10 @@ Regenerating the token (only if it's revoked, or unused for ~6 months):
    Sign in as the photos account. On a headless server, the browser's redirect to
    ``localhost:<port>`` fails on the laptop; paste that URL into ``curl`` on the
    server to complete the flow.
-3. ``uv run python -m util.secrets edit``, replace ``DRIVE_OAUTH_TOKEN`` with
-   ``creds.to_json()`` (single-quoted, it's JSON), save, commit and redeploy. Then
-   delete the client JSON.
-
-The GCP project must outlive the rest of the GCP setup: it owns the OAuth client,
-and deleting it invalidates the refresh token.
+3. ``uv run python -m util.secrets edit``, and set ``DRIVE_OAUTH_TOKEN`` to
+   ``creds.to_json()`` (single-quoted, it's JSON). Then delete the client JSON.
+4. Undo the two switches above and deploy. Papers kept in the meantime have no
+   ``drive_file_id`` and need sending by hand.
 """
 
 import io

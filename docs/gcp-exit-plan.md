@@ -1,5 +1,20 @@
 # Moving off GCP
 
+**Status 2026-12-29:** everything is off GCP and torn down except the project itself. App
+Engine is disabled; the build triggers, secrets and buckets are deleted; restic on Bunny
+passed a restore test and a full `check --read-data`. The project is to be deleted too,
+which ends the Drive login, so the reMarkable Drive sync is switched off until it has a
+new one (`util/drive.py`). The boxes below are the record of how it went.
+
+Still to do:
+- [ ] Deploy the change that switches the Drive sync off, **then** delete the project.
+      Google keeps a deleted project recoverable for 30 days
+- [ ] **[Jim]** Remove the Google leftovers on jim-server: `restic.env.google`, `rclone.conf`
+      and any key file in `/etc/homebackup`, `~/homebackup-to-bunny.sh`, and the gcloud login
+- [ ] **[Jim]** Check nothing on the laptop still uses the `jims-laptop` service account keys
+- [ ] **[Jim]** Replace the Bunny purge key before **2027-03-24**, or site deploys fail at the purge
+- [ ] Choose what replaces the Drive sync for kept papers and annotated exports
+
 Working plan for the `gcp-exit` branch. Tick boxes as we go. **[Jim]** marks console or
 server work that only Jim can do. **[Claude]** marks code changes on this branch.
 
@@ -16,10 +31,8 @@ server work that only Jim can do. **[Claude]** marks code changes on this branch
 | GCS `homelab-restic-e9f5da` (restic repo, ~38 GB, Standard, us-central1) | Bunny private zone with S3 (no pull zone): see phase 4b | `homebackup-tier1` on jim-server (not in this repo) |
 | GCS `*.appspot.com`, `staging.*.appspot.com`, `*-cloudbuild-logs` | Deleted with App Engine / Cloud Build | nothing after phases 2–3 |
 
-**What stays on Google:** the GCP project `personal-website-318015` itself, which holds
-the `home-server-drive` OAuth client for the Drive API. If the project is deleted, the
-Drive refresh token stops working and the reMarkable pipeline breaks. The end state is
-that project with billing unlinked and only the Drive API enabled.
+**What stays on Google:** nothing (decided 2026-12-29). The plan had been to keep the project
+for the `home-server-drive` OAuth client, which the reMarkable Drive sync logged in with.
 
 The gb-agent bucket no longer exists (checked 2026-12-12). Everything it held was a
 pruned copy of `/mnt/storage/data/gb_agent`, which is still on disk.
@@ -72,8 +85,8 @@ Setup:
   Recovery needs that file (from restic) and the age key (from the password manager)
 - [x] `/home/jim/data` is in the nightly backup: `TIER1_PATHS` has all of `/home/jim`, and
       nothing in `excludes.txt` matches (checked 2026-12-24)
-- [ ] **[Jim]** After the next nightly run, check that the file is in the latest snapshot
-- [ ] **[Jim]** Save a copy of the encrypted file in the password manager too
+- [x] **[Jim]** After the next nightly run, check that the file is in the latest snapshot
+- [x] **[Jim]** Save a copy of the encrypted file in the password manager too
 
 Code:
 - [x] **[Claude]** One-off exporter `gcp_util/export_secrets.py`:
@@ -137,7 +150,7 @@ Bunny setup:
       for CI cache purges. Don't put the account-wide key in CI.
       The key **expires around 2027-03-24** (90 days): replace it before then, or deploys
       upload but fail at the purge
-- [ ] **[Jim]** Turn on **Force SSL** on the pull zone hostnames, once they have certificates
+- [x] **[Jim]** Turn on **Force SSL** on the pull zone hostnames, once they have certificates
 - [x] **[Jim]** Edge rule **Override Browser Cache Time** of 1 year for file extensions `js`
       and `css` (all have a content hash in their name)
 - [x] **[Jim]** Pull zone's general browser cache time: 3 minutes (the default was 30 days,
@@ -178,10 +191,10 @@ Cloudflare flattens the apex CNAME, and staying avoids moving Caddy's DNS challe
 email forwarding records. Leave the nameservers and every other record alone.
 
 Afterwards:
-- [ ] **[Jim]** After a week: in App Engine Settings, **disable the application**. App
+- [x] **[Jim]** After a week: in App Engine Settings, **disable the application**. App
       Engine apps can't be deleted without deleting the project. Then delete old versions
       and the custom domain mapping
-- [ ] **[Claude]** Delete `website/app.yaml` and `website/infrastructure/`. Update the deploy
+- [x] **[Claude]** Delete `website/app.yaml` and `website/infrastructure/`. Update the deploy
       sections of `website/CLAUDE.md` and the root `CLAUDE.md` (the "Builds" section)
 
 ## Phase 4: buckets → Bunny
@@ -216,14 +229,14 @@ Cutover (the merge deploys the site at once, the bots only with `deploy/deploy.s
 - [x] **[Jim]** Merge, away from 09:00–10:00 when the tapestry and meme jobs run, then run
       `deploy/deploy.sh` right away
 - [x] Run the copy script again to catch anything written to GCS in between
-- [ ] Check the next day: the tapestry page shows the new panel
+- [x] Check the next day: the tapestry page shows the new panel
 - [x] **[Claude]** Back up the public zone: `util/bunny_mirror.py` copies new files to
       `~/data/bunny_mirror` at 03:00, run by the bots, and the nightly restic job picks
       them up from there
-- [ ] **[Jim]** Once a night has shown that working, set `GCS_MIRROR_BUCKETS=()` in
+- [x] **[Jim]** Once a night has shown that working, set `GCS_MIRROR_BUCKETS=()` in
       `/etc/homebackup/config.env`. This must happen before phase 5 deletes the buckets,
       or the nightly job will report failures
-- [ ] Before phase 5 deletes `jimmy-diary-eu`, check it holds nothing that isn't in
+- [x] Before phase 5 deletes `jimmy-diary-eu`, check it holds nothing that isn't in
       `~/data/diary`
 
 ## Phase 4b: restic backups off GCS
@@ -242,27 +255,27 @@ this repo, so it's all **[Jim]** (or Claude with sudo, on request).
       region can't be removed once added
 - [x] Trial (passed 2026-12-24) with a throwaway repo and password: init, backup, a second backup, `forget
       --prune`, `check --read-data`, restore and compare. Only then switch
-- [ ] **[Jim]** Make sure the restic repo password (`/etc/homebackup/restic.env`) is in the
+- [x] **[Jim]** Make sure the restic repo password (`/etc/homebackup/restic.env`) is in the
       password manager. Without it the backup can't be restored
 - [x] **[Jim]** `sudo ~/homebackup-to-bunny.sh copy`, then `verify`, then `switch` (on
       jim-server; `undo` goes back). It copies the whole history and keeps the password
 - [x] **[Jim]** `sudo systemctl start homebackup-tier1`, then `verify` again (done 2026-12-24:
       35.9 GiB and 12 snapshots on Bunny, nightly job succeeds)
-- [ ] **[Jim]** Keep the GCS repo read-only for the retention period, then delete it
+- [x] **[Jim]** Keep the GCS repo read-only for the retention period, then delete it
 
 ## Phase 5: GCP teardown
 
 After phases 1–4 have run cleanly for about two weeks:
 
-- [ ] **[Claude]** Remove `google-cloud-secret-manager` and `google-cloud-storage` from
+- [x] **[Claude]** Remove `google-cloud-secret-manager` and `google-cloud-storage` from
       `pyproject.toml`, and delete `gcp_util/secrets.py` and the exporter. Move
       `gcp_util/drive.py` somewhere more fitting (e.g. `util/drive.py`)
       if `gcp_util/` would only hold that file
-- [ ] **[Claude]** Check that nothing imports `google.cloud` any more
-- [ ] **[Jim]** Delete the Cloud Build triggers and the GitHub connection. Stop mirroring
+- [x] **[Claude]** Check that nothing imports `google.cloud` any more
+- [x] **[Jim]** Delete the Cloud Build triggers and the GitHub connection. Stop mirroring
       to GitHub if nothing else needs it
-- [ ] **[Jim]** Delete the tapestry, trmnl, diary, restic, appspot and cloudbuild-logs buckets
-- [ ] **[Jim]** Delete the secrets in Secret Manager
+- [x] **[Jim]** Delete the tapestry, trmnl, diary, restic, appspot and cloudbuild-logs buckets
+- [x] **[Jim]** Delete the secrets in Secret Manager
 - [ ] **[Jim]** Remove the GCP service-account key / ADC from jim-server, and delete the key in IAM
 - [ ] **[Jim]** Disable every API except the **Google Drive API**, then unlink the billing
       account. Keep the project, the OAuth consent screen ("In production") and the

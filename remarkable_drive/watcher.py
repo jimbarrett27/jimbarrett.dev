@@ -23,7 +23,7 @@ from typing import Awaitable, Callable
 
 from telegram.ext import ContextTypes
 
-from gcp_util import drive
+from util import drive
 from util.secrets import get_telegram_user_id
 from util.logging_util import setup_logger
 

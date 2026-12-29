@@ -2,7 +2,7 @@
 
 import re
 
-from gcp_util import drive
+from util import drive
 
 
 class _Exec:
