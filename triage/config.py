@@ -1,7 +1,7 @@
 """Runtime configuration for the triage backend, sourced from the environment.
 
 Kept deliberately small. Secrets (the Zotero API key) are not held here — they
-are fetched from GCP Secret Manager at use time; only non-secret identifiers and
+are read from the secrets file (``util.secrets``) at use time; only non-secret identifiers and
 toggles live in this dataclass.
 """
 
@@ -32,14 +32,14 @@ class Settings:
 
     # --- Zotero ---
     # Whether to push `deep` papers to Zotero. Both the user ID and the API key
-    # are fetched from GCP Secret Manager (ZOTERO_USER_ID / ZOTERO_API_KEY) at
+    # are read from the secrets file (ZOTERO_USER_ID / ZOTERO_API_KEY) at
     # push time, so only this toggle lives here. Off by default (local/dev).
     zotero_enabled: bool = False
 
     # --- reMarkable (via Drive) ---
     # Whether kept papers are sent to the tablet: an open-access PDF with a
     # screening cover page, uploaded to reMarkable/Papers/To read in the photos
-    # account's Drive (token from Secret Manager). Off by default (local/dev).
+    # account's Drive (token from the secrets file). Off by default (local/dev).
     drive_enabled: bool = False
 
     # --- Routing retry loop (step 8) ---

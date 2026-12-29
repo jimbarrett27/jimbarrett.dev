@@ -13,7 +13,7 @@ starting from a blank slate.
 Overwrites the canonical panels in place, but first copies the artwork it's
 replacing into ``alt/`` (see :mod:`tapestry.storage`), so a model experiment can
 always be looked at again -- or reverted -- afterwards. Safe to re-run. Needs the
-same GCP + LLM credentials as the daily job:
+same Bunny + LLM credentials as the daily job:
 
     uv run python -m tapestry.backfill --since 2026-07-14
 """

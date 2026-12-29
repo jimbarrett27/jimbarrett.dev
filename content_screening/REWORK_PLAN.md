@@ -203,8 +203,8 @@ citations only (unchanged, metadata-only items).
 
 ### 2.1 Transport — tested 2026-11-14
 
-Groundwork: `gcp_util/drive.py` (PR #238). OAuth refresh token for the photos
-account (full `drive` scope) is in Secret Manager as `DRIVE_OAUTH_TOKEN`. The
+Groundwork: `util/drive.py` (PR #238). OAuth refresh token for the photos
+account (full `drive` scope) is in the secrets file as `DRIVE_OAUTH_TOKEN`. The
 tablet's Drive integration uses the same account. The folders already exist:
 
 ```

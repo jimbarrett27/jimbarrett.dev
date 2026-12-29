@@ -6,6 +6,18 @@ Maintained via the `/devlog` skill. (Format mirrors `SignalAgents/RESEARCH_LOG.m
 
 ## 2026-12-29
 
+### GCP torn down
+
+App Engine is disabled, and the build triggers, Secret Manager entries and all eight
+buckets are deleted. The old restic bucket went only after a restore test from Bunny and a
+full `restic check --read-data` there. Datastore was checked and was empty.
+
+**The project goes too**, rather than staying as a shell for its Drive OAuth client. That
+ends the reMarkable sync over Drive, accepted for now: kept papers are no longer sent to
+the tablet and annotated exports aren't picked up. Both are switched off rather than left
+to fail, because a kept paper that can't upload is retried six times and then given up on.
+Notebooks can still be emailed from the tablet. `util/drive.py` says how to bring it back.
+
 ### Meme TRMNL panel retired
 
 The meme plugin is gone from the TRMNL, so its code goes too: the e-ink dithering, the

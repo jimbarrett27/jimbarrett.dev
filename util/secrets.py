@@ -147,8 +147,7 @@ def _ids(raw: str) -> list[int]:
     return [int(x.strip()) for x in raw.split(",") if x.strip()]
 
 
-# The named getters below are what the rest of the codebase imports. Their names are
-# unchanged from gcp_util.secrets, so moving off Secret Manager touched only imports.
+# The named getters below are what the rest of the codebase imports.
 
 
 def get_swedish_bot_key() -> str:

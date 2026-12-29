@@ -42,7 +42,7 @@ import fitz
 import requests
 
 from content_screening.orm_models import ArticleORM
-from gcp_util import drive
+from util import drive
 from remarkable_drive import columns, reflow
 from util.logging_util import setup_logger
 from util.paths import data_path

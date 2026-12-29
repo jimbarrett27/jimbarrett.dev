@@ -1,6 +1,6 @@
 """Tests for the Zotero pusher and `kept` decision routing (build step 7).
 
-``pyzotero`` and the GCP secret fetch are mocked throughout — no network or
+``pyzotero`` and the secret lookup are mocked throughout — no network or
 credentials are touched.
 """
 

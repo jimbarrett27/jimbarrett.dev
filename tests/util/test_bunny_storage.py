@@ -6,7 +6,7 @@ import json
 import pytest
 import requests
 
-from tapestry import copy_from_gcs, storage as tapestry
+from tapestry import storage as tapestry
 from util import bunny_storage
 from util.bunny_storage import BunnyStorage, BunnyStorageError
 
@@ -137,45 +137,3 @@ def test_an_outage_does_not_reset_the_manifest(bunny):
 def test_reading_a_missing_panel_raises(bunny):
     with pytest.raises(FileNotFoundError):
         tapestry.read_panel("1999-01-01")
-
-
-@pytest.fixture
-def gcs(monkeypatch):
-    old = {
-        "tapestry/index.json": json.dumps(
-            {"geometry": {}, "dates": ["d1", "d2"], "alternates": {"d1": ["x"]}}
-        ).encode(),
-        "tapestry/panels/d1.json": b"1",
-        "tapestry/panels/d2.json": b"2",
-    }
-    monkeypatch.setattr(copy_from_gcs, "BUCKETS", ("tapestry",))
-    monkeypatch.setattr(copy_from_gcs, "list_objects", lambda bucket: list(old))
-    monkeypatch.setattr(copy_from_gcs, "download", lambda bucket, name: old[name])
-    monkeypatch.setattr("sys.argv", ["copy"])
-    return old
-
-
-def test_copy_moves_everything(bunny, gcs):
-    copy_from_gcs.main()
-    assert {k: v for k, v in bunny.files.items() if "panels" in k} == {
-        k: v for k, v in gcs.items() if "panels" in k
-    }
-    assert json.loads(bunny.files["tapestry/index.json"]) == json.loads(gcs["tapestry/index.json"])
-
-
-def test_dry_run_writes_nothing(bunny, gcs, monkeypatch):
-    monkeypatch.setattr("sys.argv", ["copy", "--dry-run"])
-    copy_from_gcs.main()
-    assert bunny.files == {}
-
-
-def test_copying_again_keeps_what_the_bots_wrote_since(bunny, gcs):
-    copy_from_gcs.main()
-    tapestry.write_panel(_panel("d3"))
-    tapestry.update_index("d3")
-    bunny.files["tapestry/panels/d2.json"] = b"redrawn"
-    copy_from_gcs.main()
-    index = json.loads(bunny.files["tapestry/index.json"])
-    assert index["dates"] == ["d1", "d2", "d3"]
-    assert index["alternates"] == {"d1": ["x"]}
-    assert bunny.files["tapestry/panels/d2.json"] == b"redrawn"
