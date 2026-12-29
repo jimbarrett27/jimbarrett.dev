@@ -6,7 +6,6 @@ import json
 import pytest
 import requests
 
-from memes import storage as memes
 from tapestry import copy_from_gcs, storage as tapestry
 from util import bunny_storage
 from util.bunny_storage import BunnyStorage, BunnyStorageError
@@ -95,14 +94,6 @@ def test_a_wrong_password_fails_at_once_without_leaking_it(bunny):
         BunnyStorage(bunny_storage.PUBLIC_ZONE, "wrong-pw").get("x")
     assert bunny.calls == 1
     assert "wrong-pw" not in str(error.value)
-
-
-def test_meme_url_matches_the_uploaded_file(bunny):
-    from datetime import date
-
-    url = memes.upload_meme(b"png", day=date(2026, 12, 24))
-    assert url == "https://files.jimbarrett.dev/memes/2026-12-24.png"
-    assert bunny.files == {"memes/2026-12-24.png": b"png"}
 
 
 def _panel(date, svg="<svg/>", prompt="p"):

@@ -216,8 +216,7 @@ Cutover (the merge deploys the site at once, the bots only with `deploy/deploy.s
 - [x] **[Jim]** Merge, away from 09:00–10:00 when the tapestry and meme jobs run, then run
       `deploy/deploy.sh` right away
 - [x] Run the copy script again to catch anything written to GCS in between
-- [ ] Check the next day: the tapestry page shows the new panel, and the TRMNL meme renders
-      (once its webhook URL has been replaced)
+- [ ] Check the next day: the tapestry page shows the new panel
 - [x] **[Claude]** Back up the public zone: `util/bunny_mirror.py` copies new files to
       `~/data/bunny_mirror` at 03:00, run by the bots, and the nightly restic job picks
       them up from there

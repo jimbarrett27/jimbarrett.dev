@@ -6,7 +6,7 @@ transport lives here and each plugin supplies its own webhook and payload.
 
 TRMNL renders the Liquid template itself, so what goes over the wire is data,
 never an image. Anything genuinely pictorial has to be hosted somewhere their
-renderer can fetch it and referenced by URL; see :mod:`memes.storage`.
+renderer can fetch it and referenced by URL.
 
 The two limits worth naming rather than discovering from an opaque 4xx: payloads
 above 2KB are rejected outright, and more than twelve pushes an hour returns 429.

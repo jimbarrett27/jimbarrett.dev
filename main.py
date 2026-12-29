@@ -210,8 +210,6 @@ def build_voice_notes_app() -> Application:
 def build_memes_app() -> Application:
     app = Application.builder().token(get_memes_bot_key()).build()
     if app.job_queue:
-        # Every day, not just weekdays: the meme also feeds the TRMNL panel, and
-        # a weekday-only job left Friday's meme on the wall all weekend.
         app.job_queue.run_daily(send_daily_hn_meme, time=stockholm_time(9, 45))
     else:
         logger.warning("JobQueue not available - daily meme disabled.")

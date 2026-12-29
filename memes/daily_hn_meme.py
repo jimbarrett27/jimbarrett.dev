@@ -39,9 +39,6 @@ def fetch_hn_stories(n: int = NUM_STORIES) -> list[dict]:
                 "title": item["title"],
                 "url": item.get("url", HN_ITEM_PAGE.format(sid)),
                 "hn_url": HN_ITEM_PAGE.format(sid),
-                # Shown on the TRMNL panel; absent on very fresh items.
-                "points": item.get("score"),
-                "comments": item.get("descendants"),
             })
     return stories
 
@@ -118,13 +115,3 @@ async def send_daily_hn_meme(context: ContextTypes.DEFAULT_TYPE) -> None:
         )
     except Exception:
         logger.exception("Failed to send daily HN meme")
-        return
-
-    # Best-effort: the Telegram meme is the thing that must not break, so a
-    # failure to reach TRMNL costs a stale panel and nothing more.
-    try:
-        from memes.trmnl import push_meme
-
-        push_meme(img_bytes, story)
-    except Exception:
-        logger.exception("Failed to push daily meme to TRMNL")

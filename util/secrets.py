@@ -219,10 +219,6 @@ def get_telegram_secret_token() -> str:
 # TRMNL checks, so the whole URL is a secret rather than a config value.
 
 
-def get_trmnl_meme_webhook_url() -> str:
-    return get_secret("TRMNL_MEME_WEBHOOK_URL")
-
-
 def get_trmnl_fitness_webhook_url() -> str:
     return get_secret("TRMNL_FITNESS_WEBHOOK_URL")
 
