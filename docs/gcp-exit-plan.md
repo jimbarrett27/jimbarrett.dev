@@ -4,7 +4,7 @@
 Engine is disabled; the build triggers, secrets and buckets are deleted; restic on Bunny
 passed a restore test and a full `check --read-data`. The project is to be deleted too,
 which ends the Drive login, so the reMarkable Drive sync is switched off until it has a
-new one (`util/drive.py`). The boxes below are the record of how it went.
+new one, or Dropbox, which is what replaced it (`util/dropbox.py`). The boxes below are the record of how it went.
 
 Still to do:
 - [ ] Deploy the change that switches the Drive sync off, **then** delete the project.

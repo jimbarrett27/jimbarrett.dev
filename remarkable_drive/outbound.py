@@ -42,7 +42,7 @@ import fitz
 import requests
 
 from content_screening.orm_models import ArticleORM
-from util import drive
+from util import dropbox
 from remarkable_drive import columns, reflow
 from util.logging_util import setup_logger
 from util.paths import data_path
@@ -308,7 +308,7 @@ def with_cover(paper: ArticleORM, pdf: bytes) -> bytes:
 # --- Upload -------------------------------------------------------------------
 
 
-def drive_filename(paper: ArticleORM) -> str:
+def tablet_filename(paper: ArticleORM) -> str:
     """``<id> - <short title>.pdf``: the leading ID matches an export back to its paper."""
     title = _UNSAFE.sub(" ", paper.title or "untitled")
     title = re.sub(r"\s+", " ", title).strip()
@@ -323,15 +323,15 @@ def local_copy_path(paper_id: int) -> Path:
 
 
 def send_to_tablet(paper: ArticleORM) -> Optional[str]:
-    """Upload ``paper`` (tablet-sized, with cover) to the To read folder; its Drive file ID.
+    """Upload ``paper`` (tablet-sized, with cover) to the To read folder; its Dropbox file ID.
 
     Returns None when there's no open-access PDF. Idempotent: if a file of the same
     name is already in the folder (a retry after the upload succeeded but recording
     it didn't), that one is reused.
     """
-    folder = drive.ensure_folder(TO_READ)
-    name = drive_filename(paper)
-    existing = [f for f in drive.list_files(folder) if f["name"] == name]
+    folder = dropbox.ensure_folder(TO_READ)
+    name = tablet_filename(paper)
+    existing = [f for f in dropbox.list_files(folder) if f["name"] == name]
     if existing:
         return existing[0]["id"]
 
@@ -343,4 +343,4 @@ def send_to_tablet(paper: ArticleORM) -> Optional[str]:
     local = local_copy_path(paper.id)
     local.parent.mkdir(parents=True, exist_ok=True)
     local.write_bytes(upload)
-    return drive.upload_file(local, folder, name=name)
+    return dropbox.upload_file(local, folder, name=name)

@@ -143,6 +143,22 @@ def edit(path: Path | None = None) -> bool:
     return True
 
 
+def set_secret(name: str, value: str, path: Path | None = None) -> None:
+    """Add or replace one secret, leaving the rest of the file's text as it is.
+
+    Only a value on a single line can be replaced. Anything else raises, and nothing
+    is written.
+    """
+    path = path or secrets_file()
+    original = decrypt(path)
+    lines = [line for line in original.splitlines() if not line.startswith(f"{name}:")]
+    edited = "\n".join([*lines, f"{name}: {json.dumps(value)}"]) + "\n"
+    if parse(edited) != {**parse(original), name: value}:
+        raise SecretsUnavailable(f"couldn't set {name} cleanly; use `python -m util.secrets edit`")
+    encrypt(edited, path)
+    _all_secrets.cache_clear()
+
+
 def _ids(raw: str) -> list[int]:
     return [int(x.strip()) for x in raw.split(",") if x.strip()]
 
@@ -259,9 +275,12 @@ def get_openrouter_api_key() -> str:
     return get_secret("OPENROUTER_KEY")
 
 
-def get_drive_oauth_token() -> dict:
-    """The Drive "authorized user" JSON (client id, client secret, refresh token)."""
-    return json.loads(get_secret("DRIVE_OAUTH_TOKEN"))
+def get_dropbox_oauth_token() -> dict:
+    """The Dropbox login: ``app_key``, ``app_secret`` and ``refresh_token``.
+
+    Written by ``python -m util.dropbox login``.
+    """
+    return json.loads(get_secret("DROPBOX_OAUTH_TOKEN"))
 
 
 def main() -> None:

@@ -9,7 +9,7 @@ import pytest
 from handwritten_notes import handwritten_bot
 from notes_routing import telegram as routing
 from remarkable_drive import notebooks
-from remarkable_drive.watcher import DriveFile, Outcome
+from remarkable_drive.watcher import TabletFile, Outcome
 from tests.handwritten_notes.test_remarkable import ME, FakeBot
 
 FOLDER = "Handwritten Notes"
@@ -40,8 +40,8 @@ def _notebook(*pages: str) -> bytes:
     return doc.tobytes()
 
 
-def _file(name="Standup.pdf", mime="application/pdf") -> DriveFile:
-    return DriveFile(id="f1", name=name, mime_type=mime,
+def _file(name="Standup.pdf", mime="application/pdf") -> TabletFile:
+    return TabletFile(id="f1", name=name, mime_type=mime,
                      modified=datetime(2026, 11, 14, 16, 25, tzinfo=timezone.utc))
 
 

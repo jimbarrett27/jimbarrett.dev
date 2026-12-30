@@ -169,8 +169,8 @@ def test_with_cover_prepends_one_page():
     ('A/B: "testing"?', "5 - A B testing.pdf"),
     ("word " * 30, "5 - " + " ".join(["word"] * 12) + ".pdf"),
 ])
-def test_drive_filename(title, expected):
-    assert outbound.drive_filename(make_paper(id=5, title=title)) == expected
+def test_tablet_filename(title, expected):
+    assert outbound.tablet_filename(make_paper(id=5, title=title)) == expected
 
 
 # --- send_to_tablet -----------------------------------------------------------
@@ -181,13 +181,13 @@ def tablet(monkeypatch, tmp_path):
     monkeypatch.setenv("JIMBARRETT_DATA_DIR", str(tmp_path))
     folder = {"files": []}
     uploads = []
-    monkeypatch.setattr(outbound.drive, "ensure_folder", lambda path: "toread")
-    monkeypatch.setattr(outbound.drive, "list_files", lambda folder_id: folder["files"])
+    monkeypatch.setattr(outbound.dropbox, "ensure_folder", lambda path: "toread")
+    monkeypatch.setattr(outbound.dropbox, "list_files", lambda folder_id: folder["files"])
 
     def upload(path, folder_id, name=None):
         uploads.append((path.read_bytes(), folder_id, name))
         return f"drive-{len(uploads)}"
-    monkeypatch.setattr(outbound.drive, "upload_file", upload)
+    monkeypatch.setattr(outbound.dropbox, "upload_file", upload)
     monkeypatch.setattr(outbound, "fetch_pdf", lambda url: _pdf())
     monkeypatch.setattr(outbound.reflow, "render", lambda url: None)
     return SimpleNamespace(folder=folder, uploads=uploads, data=tmp_path)

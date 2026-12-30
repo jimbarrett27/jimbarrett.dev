@@ -46,7 +46,7 @@ class PaperOut(BaseModel):
     zotero_error: str | None
     obsidian_path: str | None
     obsidian_error: str | None
-    # reMarkable via Drive: the uploaded file, the last failure, or no open-access PDF.
+    # reMarkable via Dropbox: the uploaded file, the last failure, or no open-access PDF.
     drive_file_id: str | None = None
     drive_error: str | None = None
     pdf_unavailable: bool = False

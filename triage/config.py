@@ -36,10 +36,10 @@ class Settings:
     # push time, so only this toggle lives here. Off by default (local/dev).
     zotero_enabled: bool = False
 
-    # --- reMarkable (via Drive) ---
+    # --- reMarkable (via Dropbox) ---
     # Whether kept papers are sent to the tablet: an open-access PDF with a
-    # screening cover page, uploaded to reMarkable/Papers/To read in the photos
-    # account's Drive (token from the secrets file). Off by default (local/dev).
+    # screening cover page, uploaded to reMarkable/Papers/To read in the
+    # server's Dropbox app folder (login from the secrets file). Off by default (local/dev).
     drive_enabled: bool = False
 
     # --- Routing retry loop (step 8) ---

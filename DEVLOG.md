@@ -4,6 +4,19 @@ Decisions and milestones for this repo, newest first. One `### entry` per decisi
 milestone under a `## YYYY-MM-DD` date header — capture the *why*, not just the *what*.
 Maintained via the `/devlog` skill. (Format mirrors `SignalAgents/RESEARCH_LOG.md`.)
 
+## 2026-12-30
+
+### reMarkable sync back, over Dropbox
+
+Kept papers go to the tablet and annotated exports come back again, now through Dropbox
+(`util/dropbox.py`). Google Drive needed a cloud project just for its login, and gave the
+server the whole Drive. A Dropbox app needs no project and sees only its own folder.
+
+- **Plain HTTP, not the Dropbox SDK**: seven endpoints, and `google-api-python-client` goes.
+- **Names from the Drive days stay** where renaming means a migration or an API change:
+  `remarkable_drive/`, `drive_file_id`, `drive_error`, `TRIAGE_DRIVE_ENABLED`.
+- No papers were kept while the sync was off, so there is nothing to resend.
+
 ## 2026-12-29
 
 ### GCP torn down

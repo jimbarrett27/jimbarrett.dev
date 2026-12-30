@@ -68,11 +68,11 @@ def test_typed_getters(fake_decrypt):
     fake_decrypt(
         "PHOTOS_ALLOWED_USER_IDS: 1, 2,3,\n"
         "JIMMY_PHOTO_EMAIL_PASSWORD: abcd efgh ijkl mnop\n"
-        "DRIVE_OAUTH_TOKEN: '{\"refresh_token\": \"r\"}'\n"
+        "DROPBOX_OAUTH_TOKEN: '{\"refresh_token\": \"r\"}'\n"
     )
     assert secrets.get_photos_allowed_user_ids() == [1, 2, 3]
     assert secrets.get_photo_email_password() == "abcdefghijklmnop"
-    assert secrets.get_drive_oauth_token() == {"refresh_token": "r"}
+    assert secrets.get_dropbox_oauth_token() == {"refresh_token": "r"}
     assert secrets.get_dnd_allowed_chat_ids() == []  # unset means none allowed
 
 
@@ -131,13 +131,13 @@ def age_setup(tmp_path, monkeypatch):
 
 @needs_age
 def test_round_trip_through_real_age(age_setup):
-    secrets.encrypt('TELEGRAM_USER_ID: "12345"\nDRIVE_OAUTH_TOKEN: \'{"refresh_token": "r"}\'\n', age_setup)
+    secrets.encrypt('TELEGRAM_USER_ID: "12345"\nDROPBOX_OAUTH_TOKEN: \'{"refresh_token": "r"}\'\n', age_setup)
     ciphertext = age_setup.read_text()
     assert ciphertext.startswith("-----BEGIN AGE ENCRYPTED FILE-----")
     assert "12345" not in ciphertext
 
     assert secrets.get_telegram_user_id() == 12345
-    assert secrets.get_drive_oauth_token() == {"refresh_token": "r"}
+    assert secrets.get_dropbox_oauth_token() == {"refresh_token": "r"}
 
 
 def _editor(tmp_path, script: str) -> str:
@@ -185,3 +185,21 @@ def test_edit_rejects_broken_yaml(age_setup, tmp_path, monkeypatch):
     with pytest.raises(secrets.SecretsUnavailable):
         secrets.edit()
     assert age_setup.read_text() == before
+
+
+@pytest.mark.parametrize("before", ["# keep me\nA: 007\n", "# keep me\nNEW: 'old'\nA: 007\n"])
+def test_set_secret_adds_or_replaces(fake_decrypt, monkeypatch, tmp_path, before):
+    fake_decrypt(before)
+    written = []
+    monkeypatch.setattr(secrets, "encrypt", lambda text, path: written.append(text))
+    secrets.set_secret("NEW", '{"key": "it\'s"}', tmp_path / "s")
+    [text] = written
+    assert text.startswith("# keep me\nA: 007\n")
+    assert secrets.parse(text) == {**secrets.parse("A: 007"), "NEW": '{"key": "it\'s"}'}
+
+
+def test_set_secret_refuses_to_replace_a_multi_line_value(fake_decrypt, monkeypatch, tmp_path):
+    fake_decrypt("A: '1'\nNEW: |\n  one\n  two\n")
+    monkeypatch.setattr(secrets, "encrypt", lambda text, path: pytest.fail("wrote the file"))
+    with pytest.raises(secrets.SecretsUnavailable):
+        secrets.set_secret("NEW", "x", tmp_path / "s")

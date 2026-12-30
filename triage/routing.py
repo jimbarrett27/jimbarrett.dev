@@ -1,4 +1,4 @@
-"""Routes triage decisions into external tools (Zotero, the reMarkable via Drive, Obsidian).
+"""Routes triage decisions into external tools (Zotero, the reMarkable via Dropbox, Obsidian).
 
 Side effects mutate the paper row in place (``zotero_key``/``zotero_error`` and
 ``obsidian_path``/``obsidian_error``); the caller persists them. Failures are
@@ -121,7 +121,7 @@ def _route_zotero(paper: ArticleORM, settings: Settings) -> None:
 
 def _route_drive(paper: ArticleORM, settings: Settings) -> None:
     if not settings.drive_enabled:
-        logger.info("Drive not enabled; not sending paper %s to the reMarkable", paper.id)
+        logger.info("Tablet sync not enabled; not sending paper %s to the reMarkable", paper.id)
         return
     # Idempotency: already uploaded, or already known to have no open-access PDF.
     if paper.drive_file_id or paper.pdf_unavailable:
@@ -142,7 +142,7 @@ def _route_drive(paper: ArticleORM, settings: Settings) -> None:
 
     paper.pdf_unavailable = True
     logger.info("no open-access PDF for paper %s", paper.id)
-    # A stub written on an earlier attempt (while Drive was failing) is in unread/.
+    # A stub written on an earlier attempt (while Dropbox was failing) is in unread/.
     if paper.obsidian_path and settings.obsidian_vault:
         paper.obsidian_path = obsidian.move_to_paywalled(
             Path(settings.obsidian_vault), paper, settings.obsidian_inbox_subdir)
