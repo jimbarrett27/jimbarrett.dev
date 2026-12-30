@@ -23,6 +23,11 @@
   ],
   "other": [
     {
+      "title": "A probability-anchored method for second-stage adjudication of suspected duplicate reports in pharmacovigilance: algorithm development and validation",
+      "authors": "G. Niklas Norén, José Antonio Maza Larrea, Jim W. Barrett",
+      "url": "https://arxiv.org/abs/2612.27260"
+    },
+    {
       "title": "Exploring the Reliability of Detecting Drug–Drug Interactions that Increase the Risk of Gestational Diabetes in Adverse Event Reporting Systems",
       "authors": "Robiyanto Robiyanto, Jim W. Barrett, Lovisa Sandberg, Boukje C. Raemaekers, G. Niklas Norén, Catharina C. M. Schuiling-Veninga, Eelko Hak, Eugène P. van Puijenbroek",
       "url": "https://link.springer.com/article/10.1007/s40264-025-01607-9"
