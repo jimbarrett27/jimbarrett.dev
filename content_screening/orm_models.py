@@ -128,7 +128,7 @@ class ArticleORM(Base):
     zotero_error: Mapped[Optional[str]] = mapped_column(Text, nullable=True)
     obsidian_path: Mapped[Optional[str]] = mapped_column(Text, nullable=True)
     obsidian_error: Mapped[Optional[str]] = mapped_column(Text, nullable=True)
-    # --- reMarkable (kept papers sent to the tablet via Drive; migration 005) ---
+    # --- reMarkable (kept papers sent to the tablet, once via Drive, now Dropbox; migration 005) ---
     drive_file_id: Mapped[Optional[str]] = mapped_column(Text, nullable=True)
     drive_error: Mapped[Optional[str]] = mapped_column(Text, nullable=True)
     # No open-access PDF found: Drive routing is complete without an upload.

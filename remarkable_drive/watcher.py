@@ -1,6 +1,6 @@
-"""Polls the reMarkable's export folders in Drive and dispatches each file by folder.
+"""Polls the reMarkable's export folders in Dropbox and dispatches each file by folder.
 
-    reMarkable/
+    Apps/<app name>/reMarkable/
       Notes/              → remarkable_drive.notebooks (handwritten notes pipeline)
       Papers/Annotated/   → remarkable_drive.reading (annotations → the paper's stub)
       Done/               ← processed files are moved here
@@ -11,19 +11,20 @@ restart just means it's picked up again on the next poll. Retries are counted in
 memory: after :data:`MAX_ATTEMPTS` failures the file moves to ``Failed/`` and you're
 told. A restart resets the count, which only buys a failing file a few more tries.
 
-Only your account can write to this Drive, so unlike the email ingest there's no
+Only your account can write to this Dropbox, so unlike the email ingest there's no
 sender to verify.
 """
 
 import asyncio
 import enum
+import mimetypes
 from dataclasses import dataclass
 from datetime import datetime
 from typing import Awaitable, Callable
 
 from telegram.ext import ContextTypes
 
-from util import drive
+from util import dropbox
 from util.secrets import get_telegram_user_id
 from util.logging_util import setup_logger
 
@@ -43,63 +44,62 @@ class Outcome(enum.Enum):
 
 
 @dataclass(frozen=True)
-class DriveFile:
+class TabletFile:
     id: str
     name: str
     mime_type: str
     modified: datetime
 
     @classmethod
-    def from_api(cls, item: dict) -> "DriveFile":
+    def from_api(cls, item: dict) -> "TabletFile":
         return cls(
             id=item["id"],
             name=item["name"],
-            mime_type=item["mimeType"],
-            modified=datetime.fromisoformat(item["modifiedTime"].replace("Z", "+00:00")),
+            mime_type=mimetypes.guess_type(item["name"])[0] or "application/octet-stream",
+            modified=datetime.fromisoformat(item["server_modified"].replace("Z", "+00:00")),
         )
 
 
 # handler(bot, chat_id, file, content) → Outcome
-Handler = Callable[[object, int, DriveFile, bytes], Awaitable[Outcome]]
+Handler = Callable[[object, int, TabletFile, bytes], Awaitable[Outcome]]
 
 
 def _handlers() -> dict[str, Handler]:
-    # Imported here: the handlers import this module for DriveFile/Outcome.
+    # Imported here: the handlers import this module for TabletFile/Outcome.
     from remarkable_drive import notebooks, reading
     return {f"{ROOT}/Notes": notebooks.handle,
             f"{ROOT}/Papers/Annotated": reading.handle}
 
 
-_folder_ids: dict[str, str] = {}
+_folders: dict[str, str] = {}
 _attempts: dict[str, int] = {}
 _busy = asyncio.Lock()
 
 
-def folder_id(path: str) -> str:
-    if path not in _folder_ids:
-        _folder_ids[path] = drive.ensure_folder(path)
-    return _folder_ids[path]
+def folder(path: str) -> str:
+    if path not in _folders:
+        _folders[path] = dropbox.ensure_folder(path)
+    return _folders[path]
 
 
-def _list(path: str) -> list[DriveFile]:
-    return [DriveFile.from_api(item) for item in drive.list_files(folder_id(path))
-            if item["mimeType"] != drive.FOLDER_MIME]
+def _list(path: str) -> list[TabletFile]:
+    return [TabletFile.from_api(item) for item in dropbox.list_files(folder(path))]
 
 
-async def _move(file: DriveFile, path: str) -> None:
+async def _move(file: TabletFile, path: str) -> None:
     try:
-        await asyncio.to_thread(drive.move_file, file.id, folder_id(path))
+        await asyncio.to_thread(dropbox.move_file, file.id, folder(path))
     except Exception:
         logger.exception(f"Moving {file.name} to {path} failed")
 
 
-async def process(bot, chat_id: int, file: DriveFile, handler: Handler) -> None:
+async def process(bot, chat_id: int, file: TabletFile, handler: Handler) -> None:
     """Run one file through its handler and move it according to the outcome."""
     try:
-        data = await asyncio.to_thread(drive.download_bytes, file.id)
+        data = await asyncio.to_thread(dropbox.download_bytes, file.id)
         outcome = await handler(bot, chat_id, file, data)
     except Exception:
-        logger.exception(f"Handling {file.name} from Drive failed")
+        logger.exception(f"Handling {file.name} from Dropbox failed")
         outcome = Outcome.RETRY
 
     if outcome is Outcome.DONE:
@@ -128,8 +128,8 @@ async def poll(context: ContextTypes.DEFAULT_TYPE) -> None:
             try:
                 files = await asyncio.to_thread(_list, path)
             except Exception:
-                logger.exception(f"Listing {path} in Drive failed")
-                _folder_ids.pop(path, None)  # in case the folder was deleted and recreated
+                logger.exception(f"Listing {path} in Dropbox failed")
+                _folders.pop(path, None)  # in case the folder was deleted and recreated
                 continue
             for file in sorted(files, key=lambda f: f.modified):
                 await process(context.bot, chat_id, file, handler)

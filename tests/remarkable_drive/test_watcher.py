@@ -1,4 +1,4 @@
-"""Tests for the Drive watcher's dispatch, moves and retry accounting (Drive faked)."""
+"""Tests for the Dropbox watcher's dispatch, moves and retry accounting (Dropbox faked)."""
 
 from types import SimpleNamespace
 
@@ -11,7 +11,7 @@ from tests.handwritten_notes.test_remarkable import ME, FakeBot
 NOTES = f"{watcher.ROOT}/Notes"
 
 
-class FakeDrive:
+class FakeDropbox:
     def __init__(self, files):
         self.folders = {NOTES: "notes", watcher.DONE: "done", watcher.FAILED: "failed"}
         self.location = {f["id"]: "notes" for f in files}
@@ -30,18 +30,18 @@ class FakeDrive:
         self.location[file_id] = folder_id
 
 
-def _item(file_id, modified="2026-11-14T16:25:19.943Z"):
-    return {"id": file_id, "name": f"{file_id}.pdf", "mimeType": "application/pdf",
-            "modifiedTime": modified}
+def _item(file_id, modified="2026-11-14T16:25:19Z"):
+    return {"id": file_id, "name": f"{file_id}.pdf",
+            "server_modified": modified}
 
 
 @pytest.fixture
 def setup(monkeypatch):
     def install(files, outcomes):
-        fake = FakeDrive(files)
+        fake = FakeDropbox(files)
         for name in ("ensure_folder", "list_files", "download_bytes", "move_file"):
-            monkeypatch.setattr(watcher.drive, name, getattr(fake, name))
-        monkeypatch.setattr(watcher, "_folder_ids", {})
+            monkeypatch.setattr(watcher.dropbox, name, getattr(fake, name))
+        monkeypatch.setattr(watcher, "_folders", {})
         monkeypatch.setattr(watcher, "_attempts", {})
         monkeypatch.setattr(watcher, "get_telegram_user_id", lambda: ME)
         handled = []
@@ -54,7 +54,7 @@ def setup(monkeypatch):
             return outcome
         monkeypatch.setattr(watcher, "_handlers", lambda: {NOTES: handler})
         bot = FakeBot()
-        return SimpleNamespace(drive=fake, handled=handled, bot=bot,
+        return SimpleNamespace(dropbox=fake, handled=handled, bot=bot,
                                context=SimpleNamespace(bot=bot))
     return install
 
@@ -65,7 +65,7 @@ async def test_outcomes_move_files(setup):
               {"ok": Outcome.DONE, "bad": Outcome.REJECT, "again": Outcome.RETRY})
     await watcher.poll(s.context)
 
-    assert s.drive.location == {"ok": "done", "bad": "failed", "again": "notes"}
+    assert s.dropbox.location == {"ok": "done", "bad": "failed", "again": "notes"}
     assert ("ok", b"content of ok") in s.handled
 
 
@@ -82,10 +82,10 @@ async def test_gives_up_after_max_attempts(setup):
     s = setup([_item("flaky")], {"flaky": RuntimeError("boom")})
     for _ in range(watcher.MAX_ATTEMPTS - 1):
         await watcher.poll(s.context)
-        assert s.drive.location["flaky"] == "notes"
+        assert s.dropbox.location["flaky"] == "notes"
 
     await watcher.poll(s.context)
-    assert s.drive.location["flaky"] == "failed"
+    assert s.dropbox.location["flaky"] == "failed"
     assert "Giving up on flaky.pdf" in s.bot.sent[-1].text
     assert watcher._attempts == {}
 
@@ -95,7 +95,7 @@ async def test_listing_failure_is_survived(setup, monkeypatch):
     s = setup([_item("ok")], {"ok": Outcome.DONE})
 
     def broken(folder_id):
-        raise RuntimeError("Drive down")
-    monkeypatch.setattr(watcher.drive, "list_files", broken)
+        raise RuntimeError("Dropbox down")
+    monkeypatch.setattr(watcher.dropbox, "list_files", broken)
     await watcher.poll(s.context)
     assert s.handled == []

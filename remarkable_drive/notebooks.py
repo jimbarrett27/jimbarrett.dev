@@ -14,7 +14,7 @@ from collections import defaultdict
 import fitz
 
 from handwritten_notes.handwritten_bot import PageImage, transcribe_and_file
-from remarkable_drive.watcher import DriveFile, Outcome
+from remarkable_drive.watcher import TabletFile, Outcome
 from util.timezone import STOCKHOLM
 
 ORIGIN = "remarkable"
@@ -95,13 +95,13 @@ def render_pages(pdf: bytes) -> list[PageImage]:
     return pages
 
 
-def title(file: DriveFile) -> str:
+def title(file: TabletFile) -> str:
     """The notebook's name on the tablet: the filename without ``.pdf`` or a `` (2)`` suffix."""
     name = file.name[:-4] if file.name.lower().endswith(".pdf") else file.name
     return _COPY_SUFFIX.sub("", name).strip() or "a notebook"
 
 
-async def handle(bot, chat_id: int, file: DriveFile, data: bytes) -> Outcome:
+async def handle(bot, chat_id: int, file: TabletFile, data: bytes) -> Outcome:
     name = title(file)
     if file.mime_type != "application/pdf":
         await bot.send_message(chat_id, f"📁 {file.name} in reMarkable/Notes isn't a PDF — "

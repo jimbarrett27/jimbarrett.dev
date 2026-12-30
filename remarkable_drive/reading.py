@@ -31,13 +31,13 @@ import fitz
 
 from content_screening.db_engine import get_session
 from content_screening.orm_models import ArticleORM
-from util import drive
+from util import dropbox
 from handwritten_notes import transcribe
 from llm.llm_util import get_vision_response
 from remarkable_drive import annotations as ann
 from remarkable_drive.notebooks import _redraw, render_pages
 from remarkable_drive.outbound import TO_READ, local_copy_path
-from remarkable_drive.watcher import DriveFile, Outcome
+from remarkable_drive.watcher import TabletFile, Outcome
 from triage import obsidian
 from util.logging_util import setup_logger
 from voice_notes.vault import vault_dir, write_atomic
@@ -94,10 +94,10 @@ def load_original(article_id: int) -> Optional[bytes]:
     local = local_copy_path(article_id)
     if local.exists():
         return local.read_bytes()
-    folder = drive.ensure_folder(TO_READ)
-    for item in drive.list_files(folder):
-        if paper_id(item["name"]) == article_id and item["mimeType"] == "application/pdf":
-            return drive.download_bytes(item["id"])
+    folder = dropbox.ensure_folder(TO_READ)
+    for item in dropbox.list_files(folder):
+        if paper_id(item["name"]) == article_id and item["name"].lower().endswith(".pdf"):
+            return dropbox.download_bytes(item["id"])
     return None
 
 
@@ -370,7 +370,7 @@ def _exists(article_id: int) -> Optional[str]:
         return paper.title if paper else None
 
 
-async def handle(bot, chat_id: int, file: DriveFile, data: bytes) -> Outcome:
+async def handle(bot, chat_id: int, file: TabletFile, data: bytes) -> Outcome:
     if file.mime_type != "application/pdf":
         await bot.send_message(chat_id, f"📄 {file.name} in Papers/Annotated isn't a PDF — "
                                         "moved it to reMarkable/Failed.")

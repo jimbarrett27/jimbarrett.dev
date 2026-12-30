@@ -35,7 +35,7 @@ export interface Paper {
   zotero_error: string | null;
   obsidian_path: string | null;
   obsidian_error: string | null;
-  /** reMarkable via Drive. Optional: an older backend omits them. */
+  /** reMarkable via Dropbox. Optional: an older backend omits them. */
   drive_file_id?: string | null;
   drive_error?: string | null;
   /** No open-access PDF was found, so nothing was sent to the tablet. */

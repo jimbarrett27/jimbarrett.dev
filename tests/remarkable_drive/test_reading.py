@@ -12,7 +12,7 @@ from sqlalchemy import create_engine
 from content_screening import db_engine
 from content_screening.orm_models import ArticleORM, Base
 from remarkable_drive import reading
-from remarkable_drive.watcher import DriveFile, Outcome
+from remarkable_drive.watcher import TabletFile, Outcome
 from tests.triage.test_obsidian import make_paper
 from triage import obsidian
 
@@ -207,7 +207,7 @@ class FakeBot:
 
 
 def _file(name, mime="application/pdf"):
-    return DriveFile("f1", name, mime, datetime(2026, 11, 15, tzinfo=timezone.utc))
+    return TabletFile("f1", name, mime, datetime(2026, 11, 15, tzinfo=timezone.utc))
 
 
 def test_handle_rejects_an_unnamed_export(db):
@@ -239,9 +239,9 @@ def test_handle_reports_what_it_wrote(db, vault, fake_llm, monkeypatch):
 
 def test_load_original_falls_back_to_to_read(monkeypatch, tmp_path):
     monkeypatch.setattr(reading, "local_copy_path", lambda article_id: tmp_path / "missing.pdf")
-    monkeypatch.setattr(reading.drive, "ensure_folder", lambda path: "folder")
-    monkeypatch.setattr(reading.drive, "list_files", lambda folder: [
-        {"id": "a", "name": "3 - Other.pdf", "mimeType": "application/pdf"},
-        {"id": "b", "name": "12 - Mine.pdf", "mimeType": "application/pdf"}])
-    monkeypatch.setattr(reading.drive, "download_bytes", lambda file_id: file_id.encode())
+    monkeypatch.setattr(reading.dropbox, "ensure_folder", lambda path: "folder")
+    monkeypatch.setattr(reading.dropbox, "list_files", lambda folder: [
+        {"id": "a", "name": "3 - Other.pdf"},
+        {"id": "b", "name": "12 - Mine.pdf"}])
+    monkeypatch.setattr(reading.dropbox, "download_bytes", lambda file_id: file_id.encode())
     assert reading.load_original(12) == b"b"
